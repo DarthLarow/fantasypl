@@ -33,6 +33,7 @@
   --brand:         #37003C;  /* PL aubergine — primary brand */
   --brand-deep:    #23002A;  /* darkest, high-emphasis display headings */
   --brand-soft:    #6B2E77;  /* softened purple — secondary structure/text */
+  --brand-glow:    #4A0F52;  /* warmer, lighter aubergine — hero gradient highlight toward magenta */
   --brand-tint:    #EEE6F1;  /* purple wash — active nav, selected rows */
   --brand-tint-2:  #E1D3E6;  /* stronger purple wash — borders on tinted areas */
 
@@ -105,7 +106,20 @@
   --focus-ring:    #E90052;  /* magenta focus outline (high visibility) */
 
   /* ---------------------------------------------------------------------------
-     9. ELEVATION — shadows tinted with the brand aubergine (cool, not grey)
+     9. ON-DARK OVERLAYS — translucent white steps for text/fills/borders that
+     sit on top of saturated dark surfaces (the hero, brand-filled cards). A
+     fixed set of steps so every "white at N% on dark" need in this system
+     resolves to one of these instead of a one-off rgba() value.
+     ------------------------------------------------------------------------ */
+  --overlay-white-06: rgba(255, 255, 255, 0.06);  /* faint texture (hero stripe highlight) */
+  --overlay-white-08: rgba(255, 255, 255, 0.08);  /* glass-panel fill (scoreline background) */
+  --overlay-white-16: rgba(255, 255, 255, 0.16);  /* glass-panel border */
+  --overlay-white-55: rgba(255, 255, 255, 0.55);  /* muted text/meta on dark */
+  --overlay-white-72: rgba(255, 255, 255, 0.72);  /* secondary text on dark */
+  --overlay-white-86: rgba(255, 255, 255, 0.86);  /* near-primary text on dark */
+
+  /* ---------------------------------------------------------------------------
+     10. ELEVATION — shadows tinted with the brand aubergine (cool, not grey)
      ------------------------------------------------------------------------ */
   --shadow-sm: 0 1px 2px rgba(35, 0, 42, 0.06),
                0 1px 1px rgba(35, 0, 42, 0.04);
@@ -116,7 +130,7 @@
   --shadow-accent: 0 6px 18px rgba(233, 0, 82, 0.28);  /* glow under CTA */
 
   /* ---------------------------------------------------------------------------
-     10. TYPOGRAPHY — families per role
+     11. TYPOGRAPHY — families per role
      display : Saira Expanded — wide, broadcast/kit lettering (wordmark, scores)
      body    : Hanken Grotesk — humanist grotesque, dense-data legible
      mono    : Spline Sans Mono — the "stadium clock": minute marks & deltas only
@@ -126,7 +140,7 @@
   --font-mono:    "Spline Sans Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
 
   /* ---------------------------------------------------------------------------
-     11. TYPOGRAPHY — scale (root 16px)
+     12. TYPOGRAPHY — scale (root 16px)
      From micro minute-markers up to a hero scoreline.
      ------------------------------------------------------------------------ */
   --text-2xs:  0.6875rem;  /* 11px — minute markers, micro labels */
@@ -142,7 +156,7 @@
   --text-6xl:  5.25rem;    /* 84px — hero scoreboard number */
 
   /* ---------------------------------------------------------------------------
-     12. TYPOGRAPHY — weights
+     13. TYPOGRAPHY — weights
      ------------------------------------------------------------------------ */
   --weight-regular:  400;
   --weight-medium:   500;
@@ -151,7 +165,7 @@
   --weight-black:    800;  /* display / wordmark / scores */
 
   /* ---------------------------------------------------------------------------
-     13. TYPOGRAPHY — line-height & tracking
+     14. TYPOGRAPHY — line-height & tracking
      ------------------------------------------------------------------------ */
   --leading-none:    1;
   --leading-tight:   1.15;
@@ -169,7 +183,7 @@
   --num-features: "tnum" 1, "lnum" 1;
 
   /* ---------------------------------------------------------------------------
-     14. SPACING — 4px base grid
+     15. SPACING — 4px base grid
      ------------------------------------------------------------------------ */
   --space-0:  0;
   --space-1:  0.25rem;   /* 4  */
@@ -185,7 +199,7 @@
   --space-20: 5rem;      /* 80 */
 
   /* ---------------------------------------------------------------------------
-     15. RADII — rounded, card-like (deliberately NOT broadsheet zero-radius)
+     16. RADII — rounded, card-like (deliberately NOT broadsheet zero-radius)
      ------------------------------------------------------------------------ */
   --radius-sm:   6px;
   --radius-md:   10px;
@@ -194,7 +208,7 @@
   --radius-pill: 999px;  /* chips, badges, the captain armband */
 
   /* ---------------------------------------------------------------------------
-     16. MOTION — the live matchday feel
+     17. MOTION — the live matchday feel
      --flash-duration matches the brief's ~500ms live-event flash.
      ------------------------------------------------------------------------ */
   --flash-duration: 500ms;
@@ -206,7 +220,7 @@
   --ease-flash:    cubic-bezier(0.22, 1, 0.36, 1);
 
   /* ---------------------------------------------------------------------------
-     17. LAYOUT — shared measurements
+     18. LAYOUT — shared measurements
      ------------------------------------------------------------------------ */
   --header-height:   64px;
   --rail-width:      340px;   /* chat / side rails */

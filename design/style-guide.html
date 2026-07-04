@@ -49,7 +49,7 @@
       color: var(--text-inverse);
       background:
         radial-gradient(120% 140% at 82% -10%, rgba(233,0,82,0.55) 0%, rgba(233,0,82,0) 55%),
-        linear-gradient(135deg, var(--brand-deep) 0%, var(--brand) 58%, #4A0F52 100%);
+        linear-gradient(135deg, var(--brand-deep) 0%, var(--brand) 58%, var(--brand-glow) 100%);
       border-bottom: 3px solid var(--accent);
     }
     /* Signature: faint mowing-stripe turf sweeping under the broadcast bar. */
@@ -58,8 +58,8 @@
       position: absolute; inset: 0;
       background-image: repeating-linear-gradient(
         105deg,
-        rgba(255,255,255,0.05) 0 42px,
-        rgba(255,255,255,0.00) 42px 84px);
+        var(--overlay-white-06) 0 42px,
+        transparent 42px 84px);
       pointer-events: none;
     }
     .hero-inner {
@@ -78,21 +78,21 @@
       font-size: var(--text-4xl);
       letter-spacing: var(--tracking-tight);
       line-height: var(--leading-none);
-      color: #fff;
+      color: var(--text-inverse);
       text-transform: uppercase;
     }
     .wordmark span { color: var(--accent); }
-    .hero .eyebrow { color: rgba(255,255,255,0.72); }
+    .hero .eyebrow { color: var(--overlay-white-72); }
     .hero-tagline {
       margin-top: var(--space-4);
       max-width: 34ch;
       font-size: var(--text-lg);
-      color: rgba(255,255,255,0.86);
+      color: var(--overlay-white-86);
     }
     /* Live scoreline block — the numeric/display treatment, front and centre. */
     .scoreline {
-      background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(255,255,255,0.16);
+      background: var(--overlay-white-08);
+      border: 1px solid var(--overlay-white-16);
       border-radius: var(--radius-lg);
       padding: var(--space-4) var(--space-6);
       display: flex;
@@ -106,10 +106,10 @@
       font-weight: var(--weight-bold);
       font-size: var(--text-sm);
       letter-spacing: var(--tracking-wide);
-      color: rgba(255,255,255,0.85);
+      color: var(--overlay-white-86);
       text-transform: uppercase;
     }
-    .scoreline .club .name { font-size: var(--text-2xs); color: rgba(255,255,255,0.55); }
+    .scoreline .club .name { font-size: var(--text-2xs); color: var(--overlay-white-55); }
     .scoreline .score {
       font-family: var(--font-display);
       font-weight: var(--weight-black);
@@ -117,7 +117,7 @@
       line-height: var(--leading-none);
       letter-spacing: var(--tracking-tighter);
       font-feature-settings: var(--num-features);
-      color: #fff;
+      color: var(--text-inverse);
     }
     .scoreline .clock {
       font-family: var(--font-mono);
@@ -275,15 +275,15 @@
     /* Captain armband — pill = badge; a real match artefact reused as identity. */
     .armband {
       width: 26px; height: 26px; border-radius: var(--radius-pill);
-      background: var(--accent); color: #fff;
+      background: var(--accent); color: var(--text-on-accent);
       display: inline-flex; align-items: center; justify-content: center;
       font-family: var(--font-display); font-weight: var(--weight-black);
       font-size: var(--text-sm); box-shadow: var(--shadow-accent);
-      border: 2px solid #fff;
+      border: 2px solid var(--text-inverse);
     }
     .pill-captain { background: var(--accent-tint); color: var(--accent-strong); }
     .pill-watch   { background: var(--caution-tint); color: var(--caution); }
-    .pill-live    { background: var(--accent); color: #fff; letter-spacing: var(--tracking-wide); text-transform: uppercase; }
+    .pill-live    { background: var(--accent); color: var(--text-on-accent); letter-spacing: var(--tracking-wide); text-transform: uppercase; }
     .dot { width: 8px; height: 8px; border-radius: var(--radius-pill); display: inline-block; }
     .status { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); color: var(--text-secondary); }
     .status .connected    { background: var(--positive); }
@@ -337,12 +337,12 @@
       transition: box-shadow var(--flash-duration) var(--ease-flash);
     }
     .player-card .pc-top {
-      background: var(--brand); color: #fff;
+      background: var(--brand); color: var(--text-on-brand);
       padding: var(--space-3) var(--space-4);
       display: flex; align-items: center; justify-content: space-between;
     }
     .pc-top .pc-name { font-family: var(--font-display); font-weight: var(--weight-bold); font-size: var(--text-sm); text-transform: uppercase; letter-spacing: var(--tracking-tight); }
-    .pc-top .pc-club { font-size: var(--text-2xs); color: rgba(255,255,255,0.65); }
+    .pc-top .pc-club { font-size: var(--text-2xs); color: var(--overlay-white-72); }
     .player-card .pc-body { padding: var(--space-4); display: flex; align-items: center; justify-content: space-between; }
     .pc-body .price { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--text-secondary); font-feature-settings: var(--num-features); }
     .pc-body .pts { text-align: right; }
@@ -370,7 +370,7 @@
     .goal-sweep span {
       font-family: var(--font-display); font-weight: var(--weight-black);
       font-size: var(--text-2xl); letter-spacing: var(--tracking-wide);
-      text-transform: uppercase; color: #fff;
+      text-transform: uppercase; color: var(--text-inverse);
       background: var(--positive); padding: var(--space-2) var(--space-5);
       border-radius: var(--radius-pill); box-shadow: var(--shadow-lg);
       transform: translateX(-120%) skewX(-8deg);
@@ -424,7 +424,7 @@
         </div>
         <div class="score">2</div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:var(--space-2)">
-          <span class="score" style="font-size:var(--text-2xl);color:rgba(255,255,255,0.5)">–</span>
+          <span class="score" style="font-size:var(--text-2xl);color:var(--overlay-white-55)">–</span>
           <span class="clock"><span class="live-dot"></span>67'</span>
         </div>
         <div class="score">1</div>
