@@ -307,6 +307,66 @@
     .app-header[data-phase="live_round"] .action-live { display: inline-flex; }
     .app-header[data-phase="results"] .action-results { display: inline-flex; }
 
+    /* ---- Season-complete state (app-header.is-season-complete) ----
+       Lifted from header-season-control.html so the dashboard can preview
+       the post-season header (all steps checked, "Season complete" pill,
+       "Reset Season" action). Lifted rather than added to keep the
+       standalone header file the single source for the post-season
+       visual. */
+    .app-header.is-season-complete .step-planning,
+    .app-header.is-season-complete .step-live,
+    .app-header.is-season-complete .step-results {
+      color: var(--text-secondary);
+    }
+    .app-header.is-season-complete .step-planning .idx,
+    .app-header.is-season-complete .step-live .idx,
+    .app-header.is-season-complete .step-results .idx {
+      background: var(--positive-tint);
+      color: var(--positive);
+      font-size: 0;
+    }
+    .app-header.is-season-complete .step-planning .idx::before,
+    .app-header.is-season-complete .step-live .idx::before,
+    .app-header.is-season-complete .step-results .idx::before {
+      content: "\2713";
+      font-size: var(--text-2xs);
+    }
+    .app-header.is-season-complete .step-connector { background: var(--positive); }
+    .app-header.is-season-complete .action-season { display: inline-flex; }
+
+    /* ---- Floating preview toolbar (header/manager state toggles) ----
+       Anchored top-right of the viewport so it doesn't redesign the
+       dashboard layout. Two toolbar groups:
+         1) Phase: planning / live_round / results / season-complete
+         2) Manager: my-team / richards / carragher / henry
+       Clicking a phase pill writes the new value into
+       .app-header's [data-phase] and toggles is-season-complete.
+       Clicking a manager pill clicks the matching .manager-tab so the
+       team section re-renders for that bot. */
+    .floating-preview {
+      position: fixed;
+      top: var(--space-4);
+      right: var(--space-4);
+      z-index: 100;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      padding: var(--space-3) var(--space-4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      max-width: 340px;
+    }
+    .floating-preview .eyebrow { display: block; }
+    .floating-preview .btn {
+      font-size: var(--text-xs);
+      padding: var(--space-1) var(--space-3);
+    }
+    .floating-preview-btns {
+      display: flex; flex-wrap: wrap; gap: var(--space-2);
+    }
+
     @media (max-width: 760px) {
       .header-topbar-inner, .header-stagebar-inner { padding: var(--space-3) var(--space-4); }
       .stat-block .val { font-size: var(--text-base); }
@@ -316,6 +376,38 @@
   </style>
 </head>
 <body>
+
+  <!-- =====================================================================
+       FLOATING PREVIEW TOOLBAR — review furniture, not part of the app
+       ---------------------------------------------------------------------
+       Lifts the dual-toggle pattern from header-season-control.html
+       (data-phase ×3 + is-season-complete) and the manager-switching
+       toolbar pattern from team-block.html / analytics-block.html so a
+       reviewer can see the dashboard render in all four header states
+       (planning / live_round / results / season-complete) and against
+       all four managers (Me / Richards / Carragher / Henry) from one
+       mounted document. Anchored top-right, outside the main grid.
+       ===================================================================== -->
+  <div class="floating-preview" role="region" aria-label="Preview state toggles">
+    <div>
+      <span class="eyebrow">Header phase</span>
+      <div class="floating-preview-btns" id="phaseToggle">
+        <button class="btn btn-secondary" data-preview-phase="planning">Planning</button>
+        <button class="btn btn-secondary is-active" data-preview-phase="live_round">Live Round</button>
+        <button class="btn btn-secondary" data-preview-phase="results">Results</button>
+        <button class="btn btn-secondary" data-preview-phase="season-complete">Season complete</button>
+      </div>
+    </div>
+    <div>
+      <span class="eyebrow">Manager</span>
+      <div class="floating-preview-btns" id="managerToggle">
+        <button class="btn btn-secondary is-active" data-preview-manager="me">My Team</button>
+        <button class="btn btn-secondary" data-preview-manager="richards">Richards</button>
+        <button class="btn btn-secondary" data-preview-manager="carragher">Carragher</button>
+        <button class="btn btn-secondary" data-preview-manager="henry">Henry</button>
+      </div>
+    </div>
+  </div>
 
   <!-- =====================================================================
        HEADER (full width) — Tasks 2
@@ -363,6 +455,7 @@
             <button class="btn btn-primary action-planning">Start Round</button>
             <button class="btn btn-primary action-live">Calculate Results</button>
             <button class="btn btn-primary action-results">Next Round</button>
+            <button class="btn btn-primary action-season">Reset Season</button>
           </div>
         </div>
       </div>
@@ -653,23 +746,23 @@
               </div>
               <div class="heatmap-grid">
                 <!-- 15 players arranged in a 5-col tile grid; size 1/2/3 = minutes tier -->
-                <div class="hm-tile hm-3 band-high" data-pos="GK"><span class="nm">Raya</span><span class="num">90</span></div>
-                <div class="hm-tile hm-3 band-high" data-pos="DEF"><span class="nm">Saliba</span><span class="num">90</span></div>
-                <div class="hm-tile hm-3 band-mid" data-pos="DEF"><span class="nm">James</span><span class="num">90</span></div>
-                <div class="hm-tile hm-3 band-high" data-pos="DEF"><span class="nm">Van Dijk</span><span class="num">90</span></div>
-                <div class="hm-tile hm-2 band-mid" data-pos="DEF"><span class="nm">Cancelo</span><span class="num">76</span></div>
+                <div class="hm-tile hm-3 band-high" data-pos="GK"  data-player="Raya"       data-points="12"><span class="nm">Raya</span><span class="num">90</span></div>
+                <div class="hm-tile hm-3 band-high" data-pos="DEF" data-player="Saliba"     data-points="9"><span class="nm">Saliba</span><span class="num">90</span></div>
+                <div class="hm-tile hm-3 band-mid"  data-pos="DEF" data-player="James"      data-points="6"><span class="nm">James</span><span class="num">90</span></div>
+                <div class="hm-tile hm-3 band-high" data-pos="DEF" data-player="Van Dijk"   data-points="8"><span class="nm">Van Dijk</span><span class="num">90</span></div>
+                <div class="hm-tile hm-2 band-mid"  data-pos="DEF" data-player="Cancelo"    data-points="5"><span class="nm">Cancelo</span><span class="num">76</span></div>
 
-                <div class="hm-tile hm-3 band-high" data-pos="MID"><span class="nm">Saka</span><span class="num">90</span></div>
-                <div class="hm-tile hm-3 band-high" data-pos="MID"><span class="nm">Palmer</span><span class="num">90</span></div>
-                <div class="hm-tile hm-3 band-mid" data-pos="MID"><span class="nm">Rice</span><span class="num">90</span></div>
-                <div class="hm-tile hm-3 band-mid" data-pos="MID"><span class="nm">Mac Allister</span><span class="num">90</span></div>
-                <div class="hm-tile hm-1 band-low" data-pos="MID"><span class="nm">Rashford</span><span class="num">28</span></div>
+                <div class="hm-tile hm-3 band-high" data-pos="MID" data-player="Saka"        data-points="13"><span class="nm">Saka</span><span class="num">90</span></div>
+                <div class="hm-tile hm-3 band-high" data-pos="MID" data-player="Palmer"      data-points="11"><span class="nm">Palmer</span><span class="num">90</span></div>
+                <div class="hm-tile hm-3 band-mid"  data-pos="MID" data-player="Rice"        data-points="5"><span class="nm">Rice</span><span class="num">90</span></div>
+                <div class="hm-tile hm-3 band-mid"  data-pos="MID" data-player="Mac Allister" data-points="6"><span class="nm">Mac Allister</span><span class="num">90</span></div>
+                <div class="hm-tile hm-1 band-low"  data-pos="MID" data-player="Rashford"    data-points="2"><span class="nm">Rashford</span><span class="num">28</span></div>
 
-                <div class="hm-tile hm-3 band-mid" data-pos="FWD"><span class="nm">Haaland</span><span class="num">90</span></div>
-                <div class="hm-tile hm-3 band-high" data-pos="FWD"><span class="nm">Watkins</span><span class="num">90</span></div>
-                <div class="hm-tile hm-1 band-low" data-pos="GK"><span class="nm">Henderson</span><span class="num">0</span></div>
-                <div class="hm-tile hm-1 band-low" data-pos="DEF"><span class="nm">Timber</span><span class="num">0</span></div>
-                <div class="hm-tile hm-1 band-low" data-pos="FWD"><span class="nm">Solanke</span><span class="num">0</span></div>
+                <div class="hm-tile hm-3 band-mid"  data-pos="FWD" data-player="Haaland"     data-points="8"><span class="nm">Haaland</span><span class="num">90</span></div>
+                <div class="hm-tile hm-3 band-high" data-pos="FWD" data-player="Watkins"     data-points="11"><span class="nm">Watkins</span><span class="num">90</span></div>
+                <div class="hm-tile hm-1 band-low"  data-pos="GK"  data-player="Henderson"   data-points="0"><span class="nm">Henderson</span><span class="num">0</span></div>
+                <div class="hm-tile hm-1 band-low"  data-pos="DEF" data-player="Timber"      data-points="0"><span class="nm">Timber</span><span class="num">0</span></div>
+                <div class="hm-tile hm-1 band-low"  data-pos="FWD" data-player="Solanke"     data-points="0"><span class="nm">Solanke</span><span class="num">0</span></div>
               </div>
             </div>
 
@@ -1482,14 +1575,20 @@
     .pane-head .hint { font-size: var(--text-xs); color: var(--text-muted); }
     .pane-head--chart { margin-top: var(--space-5); }
 
-    /* Heatmap tiles */
+    /* Heatmap tiles — grid-row: span N idiom (matches analytics-block.html).
+       Tier-1 (cheapest) takes 1 row, tier-2 takes 2, tier-3 (priciest) takes
+       3. The visual end-state (size ∝ price, color ∝ points band) is the
+       same as the analytics block — the only change is the sizing primitive
+       so screen-reader / keyboard navigation follows a real grid, and resize
+       doesn't depend on transform-origin math. */
     .heatmap-grid {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-auto-rows: minmax(0, 1fr);
       gap: var(--space-2);
+      min-height: 320px;
     }
     .hm-tile {
-      aspect-ratio: 1 / 1;
       border-radius: var(--radius-md);
       padding: var(--space-2);
       display: flex; flex-direction: column; justify-content: space-between;
@@ -1498,14 +1597,26 @@
       box-shadow: var(--shadow-sm);
       position: relative;
       overflow: hidden;
+      min-height: 0;
     }
-    .hm-tile.hm-1 { transform: scale(0.78); transform-origin: center; opacity: 0.85; }
-    .hm-tile.hm-3 { transform: scale(1.05); transform-origin: center; }
+    .hm-tile.hm-1 { grid-row: span 1; opacity: 0.85; }
+    .hm-tile.hm-2 { grid-row: span 2; }
+    .hm-tile.hm-3 { grid-row: span 3; }
+    /* Live-event flash hook — same .flash-goal pattern as the pitch's
+       player-card and the market's row, plus the [data-points-changed]
+       attribute selector for declarative SSE-driven flashes. */
+    .hm-tile.flash-goal,
+    .hm-tile[data-points-changed="true"] {
+      background: var(--positive-tint) !important;
+      border-color: var(--positive-strong) !important;
+      box-shadow: 0 0 0 3px var(--positive-strong), var(--shadow-md);
+    }
     .hm-tile .nm {
       font-family: var(--font-display); font-weight: var(--weight-bold);
       font-size: var(--text-2xs); letter-spacing: var(--tracking-tight);
       text-transform: uppercase; color: var(--text-primary);
       line-height: var(--leading-tight);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .hm-tile .num {
       font-family: var(--font-mono); font-feature-settings: var(--num-features);
@@ -2274,6 +2385,59 @@
             var starred = r.querySelector('.star-btn.is-watched');
             r.style.display = (watch && !starred) ? 'none' : '';
           });
+        });
+      });
+
+      // ----- Floating preview toolbar: header phase + manager -----
+      // Lifts the dual-toggle pattern from header-season-control.html so a
+      // reviewer can see the dashboard's app-header render in all four
+      // states (planning / live_round / results / season-complete) and
+      // against all four managers (Me / Richards / Carragher / Henry) from
+      // one mounted document. The manager toggle drives the same code
+      // path the team-block .manager-tab buttons do (data-manager
+      // attribute on the team section + readonly-ribbon visibility).
+      var appHeader = document.querySelector('.app-header');
+      var phaseButtons = document.querySelectorAll('[data-preview-phase]');
+      function setPreviewPhase(value) {
+        if (!appHeader) return;
+        if (value === 'season-complete') {
+          appHeader.setAttribute('data-phase', 'results');
+          appHeader.classList.add('is-season-complete');
+        } else {
+          appHeader.setAttribute('data-phase', value);
+          appHeader.classList.remove('is-season-complete');
+        }
+        phaseButtons.forEach(function (b) {
+          b.classList.toggle('is-active', b.getAttribute('data-preview-phase') === value);
+        });
+      }
+      phaseButtons.forEach(function (b) {
+        b.addEventListener('click', function () {
+          setPreviewPhase(b.getAttribute('data-preview-phase'));
+        });
+      });
+
+      var previewManagerButtons = document.querySelectorAll('[data-preview-manager]');
+      function setPreviewManager(key) {
+        if (!teamMount) return;
+        teamMount.setAttribute('data-manager', key);
+        // Sync the team block's own .manager-tab buttons so the visible
+        // active state matches.
+        tabButtons.forEach(function (b) {
+          var on = b.getAttribute('data-tab') === key;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        var meta = teamMount.querySelector('[data-meta-budget]');
+        if (meta && MANAGERS[key]) meta.textContent = MANAGERS[key].budget;
+        // Sync the floating toolbar's own active state.
+        previewManagerButtons.forEach(function (b) {
+          b.classList.toggle('is-active', b.getAttribute('data-preview-manager') === key);
+        });
+      }
+      previewManagerButtons.forEach(function (b) {
+        b.addEventListener('click', function () {
+          setPreviewManager(b.getAttribute('data-preview-manager'));
         });
       });
     })();

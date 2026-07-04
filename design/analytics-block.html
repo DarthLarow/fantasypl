@@ -256,7 +256,9 @@
       gap: var(--space-2);
       overflow: hidden;
       transition: transform var(--dur-fast) var(--ease-out),
-                  box-shadow var(--dur-fast) var(--ease-standard);
+                  background var(--flash-duration) var(--ease-flash),
+                  border-color var(--flash-duration) var(--ease-flash),
+                  box-shadow var(--flash-duration) var(--ease-flash);
       cursor: default;
       border: 1px solid transparent;
     }
@@ -264,6 +266,21 @@
       transform: translateY(-1px);
       box-shadow: var(--shadow-md);
       z-index: 2;
+    }
+    /* Live-event flash hook — mirrors the .player-card.flash-goal /
+       .market-row.flash-goal pattern so all three surfaces pulse identically
+       when a squad player's points jump mid-round. Frontend plan picks up
+       the .flash-goal class on the affected tile by player id. */
+    .heat-tile.flash-goal {
+      background: var(--positive-tint) !important;
+      border-color: var(--positive-strong) !important;
+      box-shadow: 0 0 0 3px var(--positive-strong), var(--shadow-md);
+    }
+    .heat-tile.flash-goal .ht-pts { color: var(--positive-strong); }
+    .heat-tile[data-points-changed="true"] {
+      background: var(--positive-tint);
+      border-color: var(--positive-strong);
+      box-shadow: 0 0 0 3px var(--positive-strong), var(--shadow-md);
     }
     .heat-tile .ht-name {
       font-family: var(--font-display);
@@ -615,8 +632,16 @@
           <button class="btn btn-secondary" data-demo-manager="henry">Thierry &ldquo;Balanced&rdquo; Henry</button>
         </div>
       </div>
+      <div class="toolbar-divider"></div>
+      <div class="toolbar-group">
+        <span class="eyebrow">Live event</span>
+        <div class="preview-toolbar-btns">
+          <button class="btn btn-secondary" id="flashDemo" type="button">Flash Saka&rsquo;s tile (goal)</button>
+          <button class="btn btn-secondary" id="flashDemoData" type="button">data-points-changed demo</button>
+        </div>
+      </div>
       <p class="preview-toolbar-note">
-        The heatmap uses tile area &prop; price (column weight) and tile colour &prop; per-round points (semantic palette — pitch green / amber / red). Standings shows every manager ranked by total points; switching the manager switches which squad's heatmap is shown. The points-history SVG polyline is the human manager's cumulative total across the five rounds of a six-club round-robin.
+        The heatmap uses tile area &prop; price (column weight) and tile colour &prop; per-round points (semantic palette — pitch green / amber / red). Standings shows every manager ranked by total points; switching the manager switches which squad's heatmap is shown. The points-history SVG polyline is the human manager's cumulative total across the five rounds of a six-club round-robin. Heatmap tiles carry the same <code>.flash-goal</code> class hook that the pitch&rsquo;s player cards and the market&rsquo;s rows use, so all three surfaces pulse identically when a live event lands on one of your players.
       </p>
     </div>
   </div>
@@ -932,6 +957,7 @@
           return (
             '<div class="heat-tile tier-' + tier + ' ' + band + '"' +
                  ' data-player="' + name + '"' +
+                 ' data-points="' + p.pts + '"' +
                  ' title="' + name + ' · ' + p.club + ' · ' + p.pos + ' · $' + p.price.toFixed(1) + 'm · ' + p.pts + ' pts">' +
               cap +
               '<span class="ht-pos">' + p.pos + '</span>' +
@@ -1127,6 +1153,51 @@
           setManager(btn.getAttribute('data-demo-manager'));
         });
       });
+
+      // -------------------------------------------------------
+      //  Heat-tile live-event flash demo
+      // -------------------------------------------------------
+      // Mirrors the .player-card.flash-goal / .market-row.flash-goal pattern:
+      // when a squad player's points jump mid-round, the backend's SSE event
+      // handler in the real app will toggle .flash-goal on the matching tile
+      // for ~600ms. The button here drives the same hook so a reviewer can
+      // see the styling at the analytics surface, not just the pitch/market.
+      var flashDemo = document.getElementById('flashDemo');
+      if (flashDemo) {
+        flashDemo.addEventListener('click', function () {
+          // Pick the captain tile (Saka) for "me", else the first tile.
+          var tiles = heatmapEl.querySelectorAll('.heat-tile');
+          if (!tiles.length) return;
+          var target = null;
+          for (var i = 0; i < tiles.length; i++) {
+            if (tiles[i].classList.contains('band-high') &&
+                tiles[i].getAttribute('data-player') === 'Saka') {
+              target = tiles[i]; break;
+            }
+          }
+          if (!target) target = tiles[0];
+          target.classList.remove('flash-goal');
+          void target.offsetWidth;
+          target.classList.add('flash-goal');
+          setTimeout(function () { target.classList.remove('flash-goal'); }, 600);
+        });
+      }
+      // The [data-points-changed="true"] attribute selector also drives the
+      // same styling — this is the structural hook the Frontend plan can
+      // hook into declaratively when it reads the live SSE stream.
+      var flashDemoData = document.getElementById('flashDemoData');
+      if (flashDemoData) {
+        flashDemoData.addEventListener('click', function () {
+          var tiles = heatmapEl.querySelectorAll('.heat-tile');
+          if (!tiles.length) return;
+          // Toggle the first tile; clear after the flash window.
+          var target = tiles[0];
+          target.setAttribute('data-points-changed', 'true');
+          setTimeout(function () {
+            target.removeAttribute('data-points-changed');
+          }, 600);
+        });
+      }
 
       // Initial render.
       renderHeatmap('me');
