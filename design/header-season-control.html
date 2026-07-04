@@ -47,9 +47,15 @@
       max-width: var(--content-max);
       margin: 0 auto;
       display: flex;
-      align-items: center;
-      gap: var(--space-5);
+      align-items: flex-end;
+      gap: var(--space-6);
       flex-wrap: wrap;
+    }
+    .toolbar-group { display: flex; flex-direction: column; gap: var(--space-2); }
+    .toolbar-divider {
+      width: 1px; align-self: stretch;
+      background: var(--border-strong);
+      min-height: 40px;
     }
     .preview-toolbar-btns { display: flex; gap: var(--space-3); }
     .preview-toolbar-note {
@@ -170,7 +176,7 @@
       letter-spacing: var(--tracking-wide);
       text-transform: uppercase;
     }
-    .conn-state .dot { width: 7px; height: 7px; border-radius: var(--radius-pill); display: inline-block; }
+    .conn-state .dot { width: 8px; height: 8px; border-radius: var(--radius-pill); display: inline-block; }
     .conn-connected .dot    { background: var(--positive-strong); }
     .conn-reconnecting .dot { background: var(--caution-bright); }
     .conn-disconnected .dot { background: var(--negative); }
@@ -262,23 +268,63 @@
     }
     .step-connector { width: 28px; height: 2px; background: var(--border-strong); margin: 0 var(--space-1); flex: none; }
 
-    /* Planning: complete by the time we reach Live Round (mid-season default). */
-    .step-planning { color: var(--text-secondary); }
-    .step-planning .idx { background: var(--positive-tint); color: var(--positive); }
-    .step-connector-1 { background: var(--positive); }
+    /* Base state for all three steps is "not yet reached" — the rules below,
+       keyed off the component's [data-phase] attribute, promote a step to
+       "done" (checkmark, positive) or "current" (accent fill) accordingly.
+       Exactly one step is ever "current" for a given phase; every step
+       before it in the Planning → Live Round → Results order is "done". */
+    .step-planning, .step-live, .step-results { color: var(--text-muted); }
+    .step-planning .idx, .step-live .idx, .step-results .idx { background: var(--bg-subtle); color: var(--text-muted); }
 
-    /* Live Round: the current stage — visibly distinct via accent fill. */
-    .step-live { color: var(--accent-strong); background: var(--accent-tint); }
-    .step-live .idx { background: var(--accent); color: var(--text-on-accent); }
+    /* Shorthand list of the "done → checkmark" combinations per phase. */
+    .app-header[data-phase="live_round"] .step-planning .idx,
+    .app-header[data-phase="results"] .step-planning .idx,
+    .app-header[data-phase="results"] .step-live .idx {
+      background: var(--positive-tint);
+      color: var(--positive);
+      font-size: 0;
+    }
+    .app-header[data-phase="live_round"] .step-planning .idx::before,
+    .app-header[data-phase="results"] .step-planning .idx::before,
+    .app-header[data-phase="results"] .step-live .idx::before {
+      content: "\2713";
+      font-size: var(--text-2xs);
+    }
+    .app-header[data-phase="live_round"] .step-planning,
+    .app-header[data-phase="results"] .step-planning,
+    .app-header[data-phase="results"] .step-live {
+      color: var(--text-secondary);
+    }
+    .app-header[data-phase="live_round"] .step-connector-1,
+    .app-header[data-phase="results"] .step-connector-1,
+    .app-header[data-phase="results"] .step-connector-2 {
+      background: var(--positive);
+    }
 
-    /* Results: not yet reached. */
-    .step-results { color: var(--text-muted); }
-    .step-results .idx { background: var(--bg-subtle); color: var(--text-muted); }
+    /* The "current" step per phase — visibly distinct via the accent pill. */
+    .app-header[data-phase="planning"] .step-planning,
+    .app-header[data-phase="live_round"] .step-live,
+    .app-header[data-phase="results"] .step-results {
+      color: var(--accent-strong);
+      background: var(--accent-tint);
+    }
+    .app-header[data-phase="planning"] .step-planning .idx,
+    .app-header[data-phase="live_round"] .step-live .idx,
+    .app-header[data-phase="results"] .step-results .idx {
+      background: var(--accent);
+      color: var(--text-on-accent);
+    }
 
+    /* Contextual action button — exactly one visible per phase. */
     .stage-actions .btn { display: none; }
-    .stage-actions .action-live { display: inline-flex; }
+    .app-header[data-phase="planning"] .action-planning { display: inline-flex; }
+    .app-header[data-phase="live_round"] .action-live { display: inline-flex; }
+    .app-header[data-phase="results"] .action-results { display: inline-flex; }
 
     /* =====================  SEASON-COMPLETE STATE  ===================== */
+    /* Overrides the phase-based rules above regardless of which phase is
+       selected — season-complete always shows all steps done and only the
+       Reset Season action. */
     .app-header.is-season-complete .step-planning,
     .app-header.is-season-complete .step-live,
     .app-header.is-season-complete .step-results {
@@ -304,7 +350,7 @@
     .app-header.is-season-complete .round-label-complete { display: inline; }
     .app-header.is-season-complete .season-complete-pill { display: inline-flex; }
 
-    .app-header.is-season-complete .stage-actions .action-live { display: none; }
+    .app-header.is-season-complete .stage-actions .btn { display: none; }
     .app-header.is-season-complete .stage-actions .action-reset { display: inline-flex; }
 
     @media (max-width: 720px) {
@@ -319,19 +365,30 @@
   <!-- ============================ PREVIEW TOOLBAR (design-review furniture, not the component) ============================ -->
   <div class="preview-toolbar">
     <div class="preview-toolbar-inner">
-      <span class="eyebrow">Preview state</span>
-      <div class="preview-toolbar-btns">
-        <button class="btn btn-secondary is-active" id="btn-state-live" data-demo-state="live">Mid-season (Live Round)</button>
-        <button class="btn btn-secondary" id="btn-state-complete" data-demo-state="complete">Season complete</button>
+      <div class="toolbar-group">
+        <span class="eyebrow">Preview phase</span>
+        <div class="preview-toolbar-btns">
+          <button class="btn btn-secondary is-active" data-demo-phase="planning">Planning</button>
+          <button class="btn btn-secondary" data-demo-phase="live_round">Live Round</button>
+          <button class="btn btn-secondary" data-demo-phase="results">Results</button>
+        </div>
       </div>
-      <p class="preview-toolbar-note">These two buttons and this note are review furniture only — they toggle an <code>is-season-complete</code> class on the component below. The header itself ships with no JS dependency; the real app renders whichever single state <code>GET /api/round</code> reports.</p>
+      <div class="toolbar-divider"></div>
+      <div class="toolbar-group">
+        <span class="eyebrow">Preview season</span>
+        <div class="preview-toolbar-btns">
+          <button class="btn btn-secondary is-active" data-demo-season="active">Mid-season</button>
+          <button class="btn btn-secondary" data-demo-season="complete">Season complete</button>
+        </div>
+      </div>
+      <p class="preview-toolbar-note">These buttons and this note are review furniture only — the phase group sets <code>data-phase</code> and the season group toggles <code>is-season-complete</code> on the component below, independently of each other. The header itself ships with no JS dependency; the real app renders whichever single combination <code>GET /api/round</code> reports (<code>phase</code> plus <code>season_complete</code>).</p>
     </div>
   </div>
 
   <!-- ============================ THE COMPONENT ============================ -->
   <div class="preview-stage">
     <div class="preview-stage-inner">
-      <div class="app-header" id="header-demo">
+      <div class="app-header" id="header-demo" data-phase="planning">
 
         <!-- Top bar: identity + live header stats -->
         <div class="header-topbar">
@@ -375,7 +432,7 @@
               <span class="season-complete-pill">Season Complete</span>
 
               <div class="stepper" aria-label="Round stage">
-                <div class="step step-planning"><span class="idx">✓</span>Planning</div>
+                <div class="step step-planning"><span class="idx">1</span>Planning</div>
                 <div class="step-connector step-connector-1"></div>
                 <div class="step step-live"><span class="idx">2</span>Live Round</div>
                 <div class="step-connector step-connector-2"></div>
@@ -384,7 +441,9 @@
             </div>
 
             <div class="stage-actions">
+              <button class="btn btn-primary action-planning">Start Round</button>
               <button class="btn btn-primary action-live">Calculate Results</button>
+              <button class="btn btn-primary action-results">Next Round</button>
               <button class="btn btn-danger action-reset">Reset Season</button>
             </div>
           </div>
@@ -395,17 +454,27 @@
   </div>
 
   <script>
-    // Preview-only: switches which of the two states is shown. No dependency
-    // for the shipped component — a real app just renders the state matching
-    // GET /api/round's phase / season_complete.
+    // Preview-only: switches which state is shown via two independent toggles
+    // (round phase, season-complete). No dependency for the shipped component
+    // — a real app just renders whichever single combination GET /api/round
+    // reports (phase plus season_complete).
     (function () {
       var mount = document.getElementById('header-demo');
-      var buttons = document.querySelectorAll('[data-demo-state]');
-      buttons.forEach(function (btn) {
+
+      var phaseButtons = document.querySelectorAll('[data-demo-phase]');
+      phaseButtons.forEach(function (btn) {
         btn.addEventListener('click', function () {
-          var wantsComplete = btn.getAttribute('data-demo-state') === 'complete';
+          mount.setAttribute('data-phase', btn.getAttribute('data-demo-phase'));
+          phaseButtons.forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+        });
+      });
+
+      var seasonButtons = document.querySelectorAll('[data-demo-season]');
+      seasonButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var wantsComplete = btn.getAttribute('data-demo-season') === 'complete';
           mount.classList.toggle('is-season-complete', wantsComplete);
-          buttons.forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+          seasonButtons.forEach(function (b) { b.classList.toggle('is-active', b === btn); });
         });
       });
     })();
