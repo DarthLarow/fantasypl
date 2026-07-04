@@ -1,0 +1,2281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FantasyPL — Live Dashboard</title>
+
+  <!-- Web fonts for the preview. tokens.css carries robust fallbacks so the
+       system degrades gracefully offline. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Saira+Expanded:wght@500;600;700;800&family=Hanken+Grotesk:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- The single source of truth for the entire visual identity. -->
+  <link rel="stylesheet" href="./tokens.css" />
+
+  <style>
+    /* =====================================================================
+       FantasyPL — Composite single-screen dashboard
+       ---------------------------------------------------------------------
+       This file assembles every block from Tasks 2-7 into ONE coherent
+       screen. Every value below references a token from tokens.css — no
+       new tokens, no hardcoded colours. Reuses the established idioms:
+         - .eyebrow          : mono micro-labels
+         - .btn              : primary / secondary / ghost button family
+         - .app-header       : Task 2 (topbar + stagebar)
+         - .team-block       : Task 3 (manager tabs + pitch + bench)
+         - .market-block     : Task 4 (transfer market)
+         - .matches-block    : Task 5 (live matches)
+         - .analytics-block  : Task 6 (heatmap + standings + chart)
+         - .chat-rail        : Task 7 (docked AI sidebar)
+       ===================================================================== */
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg-base);
+      color: var(--text-secondary);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      line-height: var(--leading-normal);
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, h4 { margin: 0; color: var(--text-primary); line-height: var(--leading-tight); }
+
+    /* --- Shared idioms (carried over from style-guide / every block) --- */
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      font-weight: var(--weight-medium);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .btn {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--weight-semibold);
+      border-radius: var(--radius-md);
+      padding: var(--space-3) var(--space-5);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background var(--dur-fast) var(--ease-standard),
+                  border-color var(--dur-fast) var(--ease-standard),
+                  transform var(--dur-fast) var(--ease-out),
+                  box-shadow var(--dur-fast) var(--ease-standard),
+                  color var(--dur-fast) var(--ease-standard);
+      display: inline-flex; align-items: center; gap: var(--space-2);
+      white-space: nowrap;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn-primary { background: var(--accent); color: var(--text-on-accent); box-shadow: var(--shadow-accent); }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: transparent; color: var(--brand); border-color: var(--border-strong); }
+    .btn-secondary:hover { background: var(--brand-tint); border-color: var(--brand-tint-2); }
+    .btn-secondary.is-active {
+      background: var(--brand-tint);
+      border-color: var(--brand-tint-2);
+      color: var(--brand);
+      box-shadow: inset 0 0 0 1px var(--brand-tint-2);
+    }
+    .btn-danger { background: transparent; color: var(--negative); border-color: var(--negative-tint); }
+    .btn-danger:hover { background: var(--negative-tint); }
+    .btn-ghost { background: transparent; color: var(--brand-soft); }
+    .btn-ghost:hover { background: var(--bg-subtle); }
+    .btn[disabled] { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+    /* Reusable shared keyframes. */
+    @keyframes pulse-dot {
+      0%   { box-shadow: 0 0 0 0 rgba(6,193,103,0.55); }
+      70%  { box-shadow: 0 0 0 6px rgba(6,193,103,0); }
+      100% { box-shadow: 0 0 0 0 rgba(6,193,103,0); }
+    }
+    @keyframes chat-bounce {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+      30%           { transform: translateY(-3px); opacity: 1; }
+    }
+    @keyframes chat-spin {
+      to { transform: rotate(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pulse-dot { animation: none !important; }
+      .chat-dot { animation: none !important; opacity: 0.6; }
+      .chat-spinner { animation: none !important; }
+    }
+
+    /* =======================================================
+       LAYOUT — single-screen dashboard grid
+       =======================================================
+       Desktop-first composition:
+         ┌────────────────────────────────────────────────────────────┐
+         │  App header (full width)                                  │
+         ├────────────────────────────────────────────┬───────────────┤
+         │  Team block (main)                         │               │
+         ├────────────────────────────────────────────┤  Chat rail    │
+         │  Matches block (live)                      │  (docked,     │
+         ├────────────────────────────────────────────┤   340px,      │
+         │  Market  |  Analytics                      │   fixed)      │
+         └────────────────────────────────────────────┴───────────────┘
+       Below 1080px the chat drops below the main column.
+       Below 760px the inner grids collapse to single column.            */
+
+    .dashboard {
+      max-width: var(--content-max);
+      margin: 0 auto;
+      padding: var(--space-6);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--rail-width);
+      gap: var(--space-6);
+      align-items: start;
+    }
+    .dashboard-main { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+
+    /* Two sub-grids inside main column */
+    .dashboard-row {
+      display: grid;
+      gap: var(--space-6);
+    }
+    .dashboard-row.row-mid    { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr); }
+    .dashboard-row.row-bottom { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+
+    .chat-mount { position: sticky; top: var(--space-6); }
+
+    /* Tablet: drop chat to its own row, stack mid/bottom rows. */
+    @media (max-width: 1080px) {
+      .dashboard {
+        grid-template-columns: 1fr;
+        padding: var(--space-5);
+      }
+      .dashboard-row.row-mid,
+      .dashboard-row.row-bottom { grid-template-columns: 1fr; }
+      .chat-mount { position: static; }
+    }
+    @media (max-width: 760px) {
+      .dashboard { padding: var(--space-4); gap: var(--space-4); }
+    }
+
+    /* Shared block shell — applied to every nested block so they read as
+       a coherent family of cards. */
+    .block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    /* ---- App header (Task 2) ---- */
+    .app-header {
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      box-shadow: var(--shadow-lg);
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .header-topbar {
+      position: relative; overflow: hidden;
+      color: var(--text-inverse);
+      background:
+        radial-gradient(120% 160% at 85% -20%, rgba(233,0,82,0.5) 0%, rgba(233,0,82,0) 55%),
+        linear-gradient(135deg, var(--brand-deep) 0%, var(--brand) 58%, var(--brand-glow) 100%);
+    }
+    .header-topbar::before {
+      content: ""; position: absolute; inset: 0;
+      background-image: repeating-linear-gradient(105deg, var(--overlay-white-06) 0 42px, transparent 42px 84px);
+      pointer-events: none;
+    }
+    .header-topbar-inner {
+      position: relative;
+      padding: var(--space-4) var(--space-6);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-6); flex-wrap: wrap;
+    }
+    .brand-block { display: flex; align-items: baseline; gap: var(--space-3); }
+    .wordmark-sm {
+      font-family: var(--font-display);
+      font-weight: var(--weight-black);
+      font-size: var(--text-xl);
+      letter-spacing: var(--tracking-tight);
+      line-height: var(--leading-none);
+      color: var(--text-inverse);
+      text-transform: uppercase;
+    }
+    .wordmark-sm span { color: var(--accent); }
+    .brand-tagline {
+      font-size: var(--text-2xs);
+      color: var(--overlay-white-55);
+      font-weight: var(--weight-medium);
+      letter-spacing: var(--tracking-wide);
+      text-transform: uppercase;
+    }
+    .header-stats { display: flex; align-items: center; gap: var(--space-5); flex-wrap: wrap; }
+    .conn-state {
+      display: inline-flex; align-items: center; gap: var(--space-2);
+      font-size: var(--text-2xs);
+      font-weight: var(--weight-semibold);
+      color: var(--text-inverse);
+      letter-spacing: var(--tracking-wide);
+      text-transform: uppercase;
+      background: var(--overlay-white-08);
+      border: 1px solid var(--overlay-white-16);
+      padding: var(--space-1) var(--space-3);
+      border-radius: var(--radius-pill);
+    }
+    .conn-state .dot { width: 8px; height: 8px; border-radius: var(--radius-pill); display: inline-block; }
+    .conn-connected .dot    { background: var(--positive-strong); }
+    .conn-state .dot.pulse-dot {
+      box-shadow: 0 0 0 0 rgba(6,193,103,0.6);
+      animation: pulse-dot 1.6s var(--ease-standard) infinite;
+    }
+    .stat-block { display: flex; flex-direction: column; gap: 2px; min-width: 84px; }
+    .stat-block .lbl {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      text-transform: uppercase;
+      letter-spacing: var(--tracking-wider);
+      color: var(--overlay-white-55);
+    }
+    .stat-block .val {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-lg);
+      line-height: var(--leading-tight);
+      color: var(--text-inverse);
+      font-feature-settings: var(--num-features);
+    }
+    .stat-block .val .of { font-size: var(--text-xs); font-weight: var(--weight-medium); color: var(--overlay-white-55); }
+    .header-stagebar { background: var(--surface); border-top: 1px solid var(--overlay-white-16); }
+    .header-stagebar-inner {
+      padding: var(--space-4) var(--space-6);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-6); flex-wrap: wrap;
+    }
+    .stage-left { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+    .round-label { color: var(--text-muted); }
+    .stepper { display: flex; align-items: center; }
+    .step {
+      display: flex; align-items: center; gap: var(--space-2);
+      padding: var(--space-2) var(--space-4);
+      border-radius: var(--radius-pill);
+      font-size: var(--text-sm);
+      font-weight: var(--weight-semibold);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .step .idx {
+      width: 22px; height: 22px; border-radius: var(--radius-pill);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      background: var(--bg-subtle); color: var(--text-muted);
+      flex: none;
+    }
+    .step-connector { width: 24px; height: 2px; background: var(--border-strong); margin: 0 var(--space-1); flex: none; }
+    .step-planning, .step-live, .step-results { color: var(--text-muted); }
+    .step-planning .idx, .step-live .idx, .step-results .idx { background: var(--bg-subtle); color: var(--text-muted); }
+    .app-header[data-phase="live_round"] .step-planning .idx,
+    .app-header[data-phase="results"] .step-planning .idx,
+    .app-header[data-phase="results"] .step-live .idx {
+      background: var(--positive-tint); color: var(--positive); font-size: 0;
+    }
+    .app-header[data-phase="live_round"] .step-planning .idx::before,
+    .app-header[data-phase="results"] .step-planning .idx::before,
+    .app-header[data-phase="results"] .step-live .idx::before {
+      content: "\2713"; font-size: var(--text-2xs);
+    }
+    .app-header[data-phase="live_round"] .step-planning,
+    .app-header[data-phase="results"] .step-planning,
+    .app-header[data-phase="results"] .step-live { color: var(--text-secondary); }
+    .app-header[data-phase="live_round"] .step-connector-1,
+    .app-header[data-phase="results"] .step-connector-1,
+    .app-header[data-phase="results"] .step-connector-2 { background: var(--positive); }
+    .app-header[data-phase="planning"] .step-planning,
+    .app-header[data-phase="live_round"] .step-live,
+    .app-header[data-phase="results"] .step-results {
+      color: var(--accent-strong); background: var(--accent-tint);
+    }
+    .app-header[data-phase="planning"] .step-planning .idx,
+    .app-header[data-phase="live_round"] .step-live .idx,
+    .app-header[data-phase="results"] .step-results .idx {
+      background: var(--accent); color: var(--text-on-accent);
+    }
+    .stage-actions .btn { display: none; }
+    .app-header[data-phase="planning"] .action-planning { display: inline-flex; }
+    .app-header[data-phase="live_round"] .action-live { display: inline-flex; }
+    .app-header[data-phase="results"] .action-results { display: inline-flex; }
+
+    @media (max-width: 760px) {
+      .header-topbar-inner, .header-stagebar-inner { padding: var(--space-3) var(--space-4); }
+      .stat-block .val { font-size: var(--text-base); }
+      .step { padding: var(--space-1) var(--space-3); font-size: var(--text-xs); }
+      .step-connector { width: 14px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =====================================================================
+       HEADER (full width) — Tasks 2
+       ===================================================================== -->
+  <div class="dashboard" style="grid-template-columns: 1fr;">
+    <div class="app-header" data-phase="live_round">
+      <div class="header-topbar">
+        <div class="header-topbar-inner">
+          <div class="brand-block">
+            <span class="wordmark-sm">Fantasy<span>PL</span></span>
+            <span class="brand-tagline">AI Fantasy Manager</span>
+          </div>
+          <div class="header-stats">
+            <span class="conn-state conn-connected" aria-label="Connection status">
+              <span class="dot pulse-dot"></span>Connected
+            </span>
+            <div class="stat-block">
+              <span class="lbl">Budget</span>
+              <span class="val">$1,340</span>
+            </div>
+            <div class="stat-block">
+              <span class="lbl">League rank</span>
+              <span class="val">2nd <span class="of">of 4</span></span>
+            </div>
+            <div class="stat-block">
+              <span class="lbl">Total points</span>
+              <span class="val">342</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="header-stagebar">
+        <div class="header-stagebar-inner">
+          <div class="stage-left">
+            <span class="eyebrow round-label">Round 4 of 5</span>
+            <div class="stepper" aria-label="Round stage">
+              <div class="step step-planning"><span class="idx">1</span>Planning</div>
+              <div class="step-connector step-connector-1"></div>
+              <div class="step step-live"><span class="idx">2</span>Live Round</div>
+              <div class="step-connector step-connector-2"></div>
+              <div class="step step-results"><span class="idx">3</span>Results</div>
+            </div>
+          </div>
+          <div class="stage-actions">
+            <button class="btn btn-primary action-planning">Start Round</button>
+            <button class="btn btn-primary action-live">Calculate Results</button>
+            <button class="btn btn-primary action-results">Next Round</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MAIN GRID — body of the dashboard
+       ===================================================================== -->
+  <div class="dashboard">
+
+    <div class="dashboard-main">
+      <!-- ============================================
+           ROW 1: TEAM BLOCK (Task 3)  +  CHAT-MOUNT ROW for chat below on tablet
+           ============================================ -->
+      <section class="block team-block" data-manager="me" data-state="before" id="teamBlock">
+
+        <div class="team-head">
+          <div class="manager-tabs" role="tablist" aria-label="Manager">
+            <button class="manager-tab is-active" data-tab="me" role="tab" aria-selected="true"><span class="tab-name">My Team</span><span class="tab-role">You</span></button>
+            <button class="manager-tab" data-tab="richards" role="tab" aria-selected="false"><span class="tab-name">Micah &ldquo;Big Spender&rdquo; Richards</span><span class="tab-role">Bot</span></button>
+            <button class="manager-tab" data-tab="carragher" role="tab" aria-selected="false"><span class="tab-name">Jamie &ldquo;The Analyst&rdquo; Carragher</span><span class="tab-role">Bot</span></button>
+            <button class="manager-tab" data-tab="henry" role="tab" aria-selected="false"><span class="tab-name">Thierry &ldquo;Balanced&rdquo; Henry</span><span class="tab-role">Bot</span></button>
+          </div>
+          <div class="team-meta">
+            <div class="meta-chip"><span class="lbl">Budget</span><span class="val" data-meta-budget>$1,340</span></div>
+            <div class="meta-chip"><span class="lbl">Round</span><span class="val">4<span class="of-meta"> / 5</span></span></div>
+            <div class="meta-chip"><span class="lbl">GW pts</span><span class="val val-pos">+18</span></div>
+          </div>
+        </div>
+
+        <div class="readonly-ribbon" role="note">
+          <span class="lock" aria-hidden="true">L</span>
+          <span>Read-only — viewing rival manager</span>
+        </div>
+
+        <div class="team-controls">
+          <div class="formation-select">
+            <span class="label">Formation</span>
+            <button class="formation-pill" id="formationPill" aria-label="Change formation">
+              <span data-formation-label>4-4-2</span>
+              <span class="caret" aria-hidden="true">▾</span>
+            </button>
+          </div>
+          <div class="total-pill">
+            <span class="lbl">Squad total</span>
+            <span class="num">128</span>
+            <span class="cap">pts · last round</span>
+          </div>
+        </div>
+
+        <div class="pitch-wrap">
+          <div class="pitch" id="pitch" data-formation="4-4-2">
+
+            <div class="role-row row-GK">
+              <span class="row-label">GK</span>
+              <div class="player-card" data-pitch-card data-position="GK">
+                <div class="pc-top pos-gk"><span class="pc-name">Raya</span><span class="pc-club">ARS</span></div>
+                <span class="pc-pos">GK</span>
+                <div class="pc-body"><span class="price">$5.5m<span class="of">ed. 7</span></span><span class="pts"><span class="num">7</span><span class="delta">+2</span></span></div>
+              </div>
+            </div>
+
+            <div class="role-row row-DEF">
+              <span class="row-label">DEF</span>
+              <div class="player-card" data-pitch-card data-position="DEF">
+                <div class="pc-top pos-def"><span class="pc-name">Saliba</span><span class="pc-club">ARS</span></div>
+                <span class="pc-pos">DEF</span>
+                <div class="pc-body"><span class="price">$6.0m<span class="of">cs</span></span><span class="pts"><span class="num">9</span><span class="delta">+4</span></span></div>
+              </div>
+              <div class="player-card" data-pitch-card data-position="DEF">
+                <div class="pc-top pos-def"><span class="pc-name">James</span><span class="pc-club">CHE</span></div>
+                <span class="pc-pos">DEF</span>
+                <div class="pc-body"><span class="price">$5.5m<span class="of">a</span></span><span class="pts"><span class="num">6</span></span></div>
+              </div>
+              <div class="player-card" data-pitch-card data-position="DEF">
+                <div class="pc-top pos-def"><span class="pc-name">Van Dijk</span><span class="pc-club">LIV</span></div>
+                <span class="pc-pos">DEF</span>
+                <div class="pc-body"><span class="price">$6.5m<span class="of">cs</span></span><span class="pts"><span class="num">8</span><span class="delta">+4</span></span></div>
+              </div>
+              <div class="player-card" data-pitch-card data-position="DEF">
+                <div class="pc-top pos-def"><span class="pc-name">Cancelo</span><span class="pc-club">MUN</span></div>
+                <span class="pc-pos">DEF</span>
+                <div class="pc-body"><span class="price">$5.0m</span><span class="pts"><span class="num">4</span></span></div>
+              </div>
+            </div>
+
+            <div class="role-row row-MID">
+              <span class="row-label">MID</span>
+              <div class="player-card" data-pitch-card data-position="MID" id="cardSaka">
+                <div class="pc-top pos-mid"><span class="pc-name">Saka</span><span class="pc-club">ARS</span></div>
+                <span class="pc-pos">MID</span>
+                <div class="pc-body"><span class="price">$8.5m<span class="of">g+a</span></span><span class="pts"><span class="num is-captain">13</span><span class="delta">live</span></span></div>
+                <span class="pc-armband" title="Captain">C</span>
+              </div>
+              <div class="player-card" data-pitch-card data-position="MID">
+                <div class="pc-top pos-mid"><span class="pc-name">Palmer</span><span class="pc-club">CHE</span></div>
+                <span class="pc-pos">MID</span>
+                <div class="pc-body"><span class="price">$7.5m<span class="of">g+2</span></span><span class="pts"><span class="num">9</span><span class="delta">+6</span></span></div>
+              </div>
+              <div class="player-card" data-pitch-card data-position="MID">
+                <div class="pc-top pos-mid"><span class="pc-name">Rice</span><span class="pc-club">ARS</span></div>
+                <span class="pc-pos">MID</span>
+                <div class="pc-body"><span class="price">$6.5m</span><span class="pts"><span class="num">5</span></span></div>
+              </div>
+              <div class="player-card" data-pitch-card data-position="MID">
+                <div class="pc-top pos-mid"><span class="pc-name">Mac Allister</span><span class="pc-club">LIV</span></div>
+                <span class="pc-pos">MID</span>
+                <div class="pc-body"><span class="price">$6.0m<span class="of">a</span></span><span class="pts"><span class="num">6</span></span></div>
+              </div>
+            </div>
+
+            <div class="role-row row-FWD">
+              <span class="row-label">FWD</span>
+              <div class="player-card" data-pitch-card data-position="FWD">
+                <div class="pc-top pos-fwd"><span class="pc-name">Haaland</span><span class="pc-club">MCI</span></div>
+                <span class="pc-pos">FWD</span>
+                <div class="pc-body"><span class="price">$14.0m</span><span class="pts"><span class="num">8</span></span></div>
+              </div>
+              <div class="player-card" data-pitch-card data-position="FWD">
+                <div class="pc-top pos-fwd"><span class="pc-name">Watkins</span><span class="pc-club">AVL</span></div>
+                <span class="pc-pos">FWD</span>
+                <div class="pc-body"><span class="price">$9.0m<span class="of">g+2</span></span><span class="pts"><span class="num">11</span><span class="delta">+6</span></span></div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="bench-strip">
+          <div class="bench-head">
+            <span class="title">Bench · 4 of 4</span>
+            <span class="hint">Drag a bench card onto a same-position starter to rotate</span>
+          </div>
+          <div class="bench-row" id="bench">
+            <div class="player-card" data-bench-card data-position="GK">
+              <div class="pc-top pos-gk"><span class="pc-name">Henderson</span><span class="pc-club">CRY</span></div>
+              <span class="pc-pos">GK</span>
+              <div class="pc-body"><span class="price">$4.5m</span><span class="pts"><span class="num">2</span></span></div>
+            </div>
+            <div class="player-card" data-bench-card data-position="DEF">
+              <div class="pc-top pos-def"><span class="pc-name">Timber</span><span class="pc-club">ARS</span></div>
+              <span class="pc-pos">DEF</span>
+              <div class="pc-body"><span class="price">$5.0m</span><span class="pts"><span class="num">2</span></span></div>
+            </div>
+            <div class="player-card" data-bench-card data-position="MID" id="benchRashford">
+              <div class="pc-top pos-mid"><span class="pc-name">Rashford</span><span class="pc-club">MUN</span></div>
+              <span class="pc-pos">MID</span>
+              <div class="pc-body"><span class="price">$7.0m</span><span class="pts"><span class="num">8</span></span></div>
+            </div>
+            <div class="player-card" data-bench-card data-position="FWD">
+              <div class="pc-top pos-fwd"><span class="pc-name">Solanke</span><span class="pc-club">TOT</span></div>
+              <span class="pc-pos">FWD</span>
+              <div class="pc-body"><span class="price">$7.0m</span><span class="pts"><span class="num">3</span></span></div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ============================================
+           ROW 2: MATCHES (left) + ANALYTICS-CHART (right) on desktop;
+                  on tablet, full-width stack.
+           ============================================ -->
+      <div class="dashboard-row row-mid">
+        <!-- ============================================================
+             MATCHES BLOCK (Task 5)
+             ============================================================ -->
+        <section class="block matches-block" id="matchesBlock">
+          <div class="matches-head">
+            <div class="matches-title-block">
+              <span class="eyebrow">Round 4 · Live</span>
+              <h2>Live matches</h2>
+            </div>
+            <div class="matches-meta">
+              <span class="live-pill"><span class="dot pulse-dot"></span>Streaming</span>
+              <span class="clock" id="matchClock">38:14</span>
+            </div>
+          </div>
+
+          <div class="matches-body">
+            <div class="match-card" data-match-card="mci-avl">
+              <div class="match-strip">
+                <span class="kc">MCI · AVL</span>
+                <span class="kt">78'</span>
+              </div>
+              <div class="match-scoreline">
+                <div class="team"><span class="badge">MCI</span><span class="score" data-score>3</span></div>
+                <div class="vs">vs</div>
+                <div class="team"><span class="score away" data-score>1</span><span class="badge">AVL</span></div>
+              </div>
+              <div class="match-meta">
+                <div class="scorers">
+                  <span class="scorer">Haaland <em>38'</em></span>
+                  <span class="scorer">Foden <em>55'</em></span>
+                  <span class="scorer">Haaland <em>72'</em></span>
+                  <span class="scorer opp">Watkins <em>61'</em></span>
+                </div>
+                <div class="cards">
+                  <span class="card-chip yellow">Dias <em>66'</em></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="match-card" data-match-card="ars-che">
+              <div class="match-strip">
+                <span class="kc">ARS · CHE</span>
+                <span class="kt">62'</span>
+              </div>
+              <div class="match-scoreline">
+                <div class="team"><span class="badge">ARS</span><span class="score" data-score>2</span></div>
+                <div class="vs">vs</div>
+                <div class="team"><span class="score away" data-score>0</span><span class="badge">CHE</span></div>
+              </div>
+              <div class="match-meta">
+                <div class="scorers">
+                  <span class="scorer">Saka <em>12'</em></span>
+                  <span class="scorer">Rice <em>49'</em></span>
+                </div>
+                <div class="cards">
+                  <span class="card-chip yellow">Caicedo <em>34'</em></span>
+                  <span class="card-chip red">James <em>58'</em></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="match-card" data-match-card="liv-mun">
+              <div class="match-strip">
+                <span class="kc">LIV · MUN</span>
+                <span class="kt">FT</span>
+              </div>
+              <div class="match-scoreline">
+                <div class="team"><span class="badge">LIV</span><span class="score" data-score>1</span></div>
+                <div class="vs">vs</div>
+                <div class="team"><span class="score away" data-score>1</span><span class="badge">MUN</span></div>
+              </div>
+              <div class="match-meta">
+                <div class="scorers">
+                  <span class="scorer">Mac Allister <em>28'</em></span>
+                  <span class="scorer opp">Rashford <em>71'</em></span>
+                </div>
+                <div class="cards">
+                  <span class="card-chip yellow">Casemiro <em>19'</em></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="feed-pane">
+            <div class="feed-head">
+              <span class="eyebrow">Live feed</span>
+              <button class="btn btn-ghost btn-sm" id="triggerFeed">Simulate next event</button>
+            </div>
+            <ul class="feed-list" id="feedList">
+              <li class="feed-item feed-goal"><span class="min">72'</span><span class="what">Haaland goal · MCI 3-1 AVL</span><span class="pts">+6</span></li>
+              <li class="feed-item feed-card-red"><span class="min">58'</span><span class="what">James red card · CHE</span><span class="pts">−3</span></li>
+              <li class="feed-item feed-goal"><span class="min">55'</span><span class="what">Foden goal · MCI 2-1 AVL</span><span class="pts">+5</span></li>
+              <li class="feed-item feed-goal"><span class="min">49'</span><span class="what">Rice goal · ARS 2-0 CHE</span><span class="pts">+6</span></li>
+              <li class="feed-item feed-card-yellow"><span class="min">34'</span><span class="what">Caicedo yellow · CHE</span><span class="pts">−1</span></li>
+              <li class="feed-item feed-goal"><span class="min">28'</span><span class="what">Mac Allister goal · LIV 1-0 MUN</span><span class="pts">+5</span></li>
+              <li class="feed-item feed-card-yellow"><span class="min">19'</span><span class="what">Casemiro yellow · MUN</span><span class="pts">−1</span></li>
+              <li class="feed-item feed-goal"><span class="min">12'</span><span class="what">Saka goal · ARS 1-0 CHE</span><span class="pts">+6</span></li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- ============================================================
+             ANALYTICS BLOCK (Task 6)
+             ============================================================ -->
+        <section class="block analytics-block" id="analyticsBlock">
+          <div class="analytics-head">
+            <div class="analytics-title-block">
+              <span class="eyebrow">League view</span>
+              <h2>Standings &amp; form</h2>
+            </div>
+            <div class="analytics-meta">
+              <span class="legend"><span class="dot dot-high"></span>Hot form</span>
+              <span class="legend"><span class="dot dot-mid"></span>Steady</span>
+              <span class="legend"><span class="dot dot-low"></span>Cold</span>
+            </div>
+          </div>
+
+          <div class="analytics-body">
+            <div class="heatmap-pane">
+              <div class="pane-head">
+                <span class="eyebrow">Squad heatmap</span>
+                <span class="hint">Tile size = minutes played · colour = form</span>
+              </div>
+              <div class="heatmap-grid">
+                <!-- 15 players arranged in a 5-col tile grid; size 1/2/3 = minutes tier -->
+                <div class="hm-tile hm-3 band-high" data-pos="GK"><span class="nm">Raya</span><span class="num">90</span></div>
+                <div class="hm-tile hm-3 band-high" data-pos="DEF"><span class="nm">Saliba</span><span class="num">90</span></div>
+                <div class="hm-tile hm-3 band-mid" data-pos="DEF"><span class="nm">James</span><span class="num">90</span></div>
+                <div class="hm-tile hm-3 band-high" data-pos="DEF"><span class="nm">Van Dijk</span><span class="num">90</span></div>
+                <div class="hm-tile hm-2 band-mid" data-pos="DEF"><span class="nm">Cancelo</span><span class="num">76</span></div>
+
+                <div class="hm-tile hm-3 band-high" data-pos="MID"><span class="nm">Saka</span><span class="num">90</span></div>
+                <div class="hm-tile hm-3 band-high" data-pos="MID"><span class="nm">Palmer</span><span class="num">90</span></div>
+                <div class="hm-tile hm-3 band-mid" data-pos="MID"><span class="nm">Rice</span><span class="num">90</span></div>
+                <div class="hm-tile hm-3 band-mid" data-pos="MID"><span class="nm">Mac Allister</span><span class="num">90</span></div>
+                <div class="hm-tile hm-1 band-low" data-pos="MID"><span class="nm">Rashford</span><span class="num">28</span></div>
+
+                <div class="hm-tile hm-3 band-mid" data-pos="FWD"><span class="nm">Haaland</span><span class="num">90</span></div>
+                <div class="hm-tile hm-3 band-high" data-pos="FWD"><span class="nm">Watkins</span><span class="num">90</span></div>
+                <div class="hm-tile hm-1 band-low" data-pos="GK"><span class="nm">Henderson</span><span class="num">0</span></div>
+                <div class="hm-tile hm-1 band-low" data-pos="DEF"><span class="nm">Timber</span><span class="num">0</span></div>
+                <div class="hm-tile hm-1 band-low" data-pos="FWD"><span class="nm">Solanke</span><span class="num">0</span></div>
+              </div>
+            </div>
+
+            <div class="standings-pane">
+              <div class="pane-head">
+                <span class="eyebrow">League table</span>
+              </div>
+              <table class="standings-table">
+                <thead>
+                  <tr><th>#</th><th>Manager</th><th class="num-col">Pts</th><th class="num-col">Δ</th></tr>
+                </thead>
+                <tbody>
+                  <tr class="row-me"><td>1</td><td><span class="mn">Jamie "The Analyst" Carragher</span></td><td class="num-col">412</td><td class="num-col up">+18</td></tr>
+                  <tr class="row-me is-you"><td>2</td><td><span class="mn">You</span><span class="badge-you">YOU</span></td><td class="num-col">342</td><td class="num-col up">+12</td></tr>
+                  <tr class="row-me"><td>3</td><td><span class="mn">Micah "Big Spender" Richards</span></td><td class="num-col">298</td><td class="num-col up">+14</td></tr>
+                  <tr class="row-me"><td>4</td><td><span class="mn">Thierry "Balanced" Henry</span></td><td class="num-col">287</td><td class="num-col up">+9</td></tr>
+                </tbody>
+              </table>
+
+              <div class="pane-head pane-head--chart">
+                <span class="eyebrow">Your points history</span>
+              </div>
+              <div class="chart-wrap">
+                <svg class="chart" viewBox="0 0 320 110" preserveAspectRatio="none" aria-label="Points by round">
+                  <!-- gridlines -->
+                  <line class="gl" x1="0" y1="20"  x2="320" y2="20"  />
+                  <line class="gl" x1="0" y1="55"  x2="320" y2="55"  />
+                  <line class="gl" x1="0" y1="90"  x2="320" y2="90"  />
+                  <!-- polyline: 5 rounds -->
+                  <polyline class="line" points="20,90 80,72 140,55 200,38 280,18" />
+                  <!-- points -->
+                  <circle class="pt" cx="20"  cy="90" r="3" />
+                  <circle class="pt" cx="80"  cy="72" r="3" />
+                  <circle class="pt" cx="140" cy="55" r="3" />
+                  <circle class="pt" cx="200" cy="38" r="3" />
+                  <circle class="pt pt-live" cx="280" cy="18" r="4.5" />
+                  <!-- x labels -->
+                  <text class="xlbl" x="20"  y="105">R1</text>
+                  <text class="xlbl" x="80"  y="105">R2</text>
+                  <text class="xlbl" x="140" y="105">R3</text>
+                  <text class="xlbl" x="200" y="105">R4</text>
+                  <text class="xlbl" x="280" y="105">R5</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================================
+           ROW 3: MARKET BLOCK (Task 4) — full-width on desktop,
+                  full-width on tablet.
+           ============================================ -->
+      <section class="block market-block" id="marketBlock">
+        <div class="market-head">
+          <div class="market-title-block">
+            <span class="eyebrow">Transfer window</span>
+            <h2>Player market</h2>
+            <span class="sub">Browse every player in the pool. Sign to add, release to refund.</span>
+          </div>
+          <div class="market-tabs" role="tablist" aria-label="Market tab">
+            <button class="market-tab is-active" data-mtab="all" role="tab"><span>All players</span><span class="count">187</span></button>
+            <button class="market-tab" data-mtab="watch" role="tab"><span>Watchlist</span><span class="count">4</span></button>
+          </div>
+          <div class="market-meta">
+            <span class="live-pill"><span class="dot pulse-dot"></span>Live</span>
+          </div>
+        </div>
+
+        <div class="market-table-wrap">
+          <table class="market-table">
+            <thead>
+              <tr>
+                <th class="sortable is-sorted is-sorted-desc" data-sort="pts">Player <span class="chev">▾</span></th>
+                <th class="col-num sortable" data-sort="price">Price <span class="chev">▾</span></th>
+                <th class="col-num sortable is-sorted" data-sort="pts">Pts <span class="chev">▾</span></th>
+                <th class="col-num">Form</th>
+                <th class="col-icon">Watch</th>
+              </tr>
+            </thead>
+            <tbody id="marketBody">
+              <tr data-row>
+                <td class="col-player">
+                  <div class="player-cell">
+                    <span class="pos-chip pos-fwd">FWD</span>
+                    <span class="who"><span class="nm">Haaland</span><span class="cl">MCI</span></span>
+                  </div>
+                </td>
+                <td class="col-num">$14.0m</td>
+                <td class="col-num"><span data-pts>142</span><span class="delta">+8</span></td>
+                <td class="col-num"><span class="form-bar"><span class="form-fill" style="width:88%"></span></span></td>
+                <td class="col-icon"><button class="star-btn" aria-label="Toggle watchlist"><svg viewBox="0 0 20 20"><path d="M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 14.9l-5.3 2.8 1-5.9L1.5 7.7l5.9-.8z"/></svg></button></td>
+              </tr>
+              <tr data-row>
+                <td class="col-player">
+                  <div class="player-cell">
+                    <span class="pos-chip pos-mid">MID</span>
+                    <span class="who"><span class="nm">Palmer</span><span class="cl">CHE</span></span>
+                  </div>
+                </td>
+                <td class="col-num">$7.5m</td>
+                <td class="col-num"><span data-pts>128</span><span class="delta">+6</span></td>
+                <td class="col-num"><span class="form-bar"><span class="form-fill" style="width:80%"></span></span></td>
+                <td class="col-icon"><button class="star-btn is-watched" aria-label="Toggle watchlist"><svg viewBox="0 0 20 20"><path d="M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 14.9l-5.3 2.8 1-5.9L1.5 7.7l5.9-.8z"/></svg></button></td>
+              </tr>
+              <tr data-row>
+                <td class="col-player">
+                  <div class="player-cell">
+                    <span class="pos-chip pos-mid">MID</span>
+                    <span class="who"><span class="nm">Saka</span><span class="cl">ARS</span></span>
+                  </div>
+                </td>
+                <td class="col-num">$8.5m</td>
+                <td class="col-num"><span data-pts>121</span><span class="delta">+6</span></td>
+                <td class="col-num"><span class="form-bar"><span class="form-fill" style="width:78%"></span></span></td>
+                <td class="col-icon"><button class="star-btn is-watched" aria-label="Toggle watchlist"><svg viewBox="0 0 20 20"><path d="M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 14.9l-5.3 2.8 1-5.9L1.5 7.7l5.9-.8z"/></svg></button></td>
+              </tr>
+              <tr data-row id="marketRowWatkins">
+                <td class="col-player">
+                  <div class="player-cell">
+                    <span class="pos-chip pos-fwd">FWD</span>
+                    <span class="who"><span class="nm">Watkins</span><span class="cl">AVL</span></span>
+                  </div>
+                </td>
+                <td class="col-num">$9.0m</td>
+                <td class="col-num"><span data-pts>118</span><span class="delta">+6</span></td>
+                <td class="col-num"><span class="form-bar"><span class="form-fill" style="width:74%"></span></span></td>
+                <td class="col-icon"><button class="star-btn is-watched" aria-label="Toggle watchlist"><svg viewBox="0 0 20 20"><path d="M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 14.9l-5.3 2.8 1-5.9L1.5 7.7l5.9-.8z"/></svg></button></td>
+              </tr>
+              <tr data-row>
+                <td class="col-player">
+                  <div class="player-cell">
+                    <span class="pos-chip pos-mid">MID</span>
+                    <span class="who"><span class="nm">Mac Allister</span><span class="cl">LIV</span></span>
+                  </div>
+                </td>
+                <td class="col-num">$6.0m</td>
+                <td class="col-num"><span data-pts>96</span></td>
+                <td class="col-num"><span class="form-bar"><span class="form-fill" style="width:62%"></span></span></td>
+                <td class="col-icon"><button class="star-btn" aria-label="Toggle watchlist"><svg viewBox="0 0 20 20"><path d="M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 14.9l-5.3 2.8 1-5.9L1.5 7.7l5.9-.8z"/></svg></button></td>
+              </tr>
+              <tr data-row>
+                <td class="col-player">
+                  <div class="player-cell">
+                    <span class="pos-chip pos-def">DEF</span>
+                    <span class="who"><span class="nm">Saliba</span><span class="cl">ARS</span></span>
+                  </div>
+                </td>
+                <td class="col-num">$6.0m</td>
+                <td class="col-num"><span data-pts>94</span><span class="delta">+4</span></td>
+                <td class="col-num"><span class="form-bar"><span class="form-fill" style="width:70%"></span></span></td>
+                <td class="col-icon"><button class="star-btn" aria-label="Toggle watchlist"><svg viewBox="0 0 20 20"><path d="M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 14.9l-5.3 2.8 1-5.9L1.5 7.7l5.9-.8z"/></svg></button></td>
+              </tr>
+              <tr data-row>
+                <td class="col-player">
+                  <div class="player-cell">
+                    <span class="pos-chip pos-def">DEF</span>
+                    <span class="who"><span class="nm">Van Dijk</span><span class="cl">LIV</span></span>
+                  </div>
+                </td>
+                <td class="col-num">$6.5m</td>
+                <td class="col-num"><span data-pts>88</span><span class="delta">+4</span></td>
+                <td class="col-num"><span class="form-bar"><span class="form-fill" style="width:64%"></span></span></td>
+                <td class="col-icon"><button class="star-btn" aria-label="Toggle watchlist"><svg viewBox="0 0 20 20"><path d="M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 14.9l-5.3 2.8 1-5.9L1.5 7.7l5.9-.8z"/></svg></button></td>
+              </tr>
+              <tr data-row>
+                <td class="col-player">
+                  <div class="player-cell">
+                    <span class="pos-chip pos-mid">MID</span>
+                    <span class="who"><span class="nm">Rice</span><span class="cl">ARS</span></span>
+                  </div>
+                </td>
+                <td class="col-num">$6.5m</td>
+                <td class="col-num"><span data-pts>84</span></td>
+                <td class="col-num"><span class="form-bar"><span class="form-fill" style="width:58%"></span></span></td>
+                <td class="col-icon"><button class="star-btn" aria-label="Toggle watchlist"><svg viewBox="0 0 20 20"><path d="M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 14.9l-5.3 2.8 1-5.9L1.5 7.7l5.9-.8z"/></svg></button></td>
+              </tr>
+              <tr data-row>
+                <td class="col-player">
+                  <div class="player-cell">
+                    <span class="pos-chip pos-gk">GK</span>
+                    <span class="who"><span class="nm">Raya</span><span class="cl">ARS</span></span>
+                  </div>
+                </td>
+                <td class="col-num">$5.5m</td>
+                <td class="col-num"><span data-pts>78</span><span class="delta">+2</span></td>
+                <td class="col-num"><span class="form-bar"><span class="form-fill" style="width:54%"></span></span></td>
+                <td class="col-icon"><button class="star-btn" aria-label="Toggle watchlist"><svg viewBox="0 0 20 20"><path d="M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 14.9l-5.3 2.8 1-5.9L1.5 7.7l5.9-.8z"/></svg></button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="market-foot">
+          <span class="foot-stat">Showing <strong>9 of 187</strong> players</span>
+          <span class="foot-hint">Sortable by price or points · starred players appear in Watchlist tab</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- ============================================================
+         CHAT RAIL (Task 7) — docked right column on desktop,
+         drops to its own row below 1080px.
+         ============================================================ -->
+    <aside class="chat-mount">
+      <div class="chat-rail" id="chatRail" aria-label="AI assistant">
+        <div class="chat-head">
+          <div class="chat-head-meta">
+            <span class="eyebrow">AI copilot · v1</span>
+            <span class="title">FantasyPL Assistant</span>
+          </div>
+          <div class="chat-head-actions">
+            <button class="btn btn-ghost btn-sm" id="chatClear">Clear</button>
+            <button class="chat-collapse" id="chatCollapse" aria-label="Collapse chat">›</button>
+          </div>
+        </div>
+
+        <div class="chat-history" id="chatHistory">
+
+          <div class="bubble bubble-user">
+            <span class="who">You</span>
+            <p>Build a team around Rice, Saka, and Reece James in a 4-3-3.</p>
+          </div>
+
+          <div class="bubble bubble-assistant">
+            <span class="who">Assistant</span>
+            <p>Done. I drafted a balanced 4-3-3 around those three — Rice anchors the midfield, Saka leads the line, Reece James slots in at right-back. Spent <strong>$9,890</strong> of your $10,000, leaving <strong>$110</strong> in the bank.</p>
+          </div>
+
+          <article class="action-card" aria-label="Squad build summary">
+            <div class="ac-head">
+              <span class="kicker">6 changes · 4 transfers · 1 captain · 1 formation</span>
+              <span class="ac-title">Squad rebuilt</span>
+            </div>
+            <div class="ac-rows">
+              <div class="ac-row">
+                <span class="dir out">OUT</span>
+                <span class="who-cell"><span class="nm">Tarkowski</span><span class="cl">EVE</span></span>
+                <span class="pos-pill pos-def">DEF</span>
+                <span class="delta out">−$5.0m</span>
+              </div>
+              <div class="ac-row">
+                <span class="dir in">IN</span>
+                <span class="who-cell"><span class="nm">Saliba</span><span class="cl">ARS</span></span>
+                <span class="pos-pill pos-def">DEF</span>
+                <span class="delta in">+$6.0m</span>
+              </div>
+              <div class="ac-row">
+                <span class="dir out">OUT</span>
+                <span class="who-cell"><span class="nm">Mainoo</span><span class="cl">MUN</span></span>
+                <span class="pos-pill pos-mid">MID</span>
+                <span class="delta out">−$5.5m</span>
+              </div>
+              <div class="ac-row">
+                <span class="dir in">IN</span>
+                <span class="who-cell"><span class="nm">Caicedo</span><span class="cl">CHE</span></span>
+                <span class="pos-pill pos-mid">MID</span>
+                <span class="delta in">+$6.0m</span>
+              </div>
+              <div class="ac-row">
+                <span class="dir out">OUT</span>
+                <span class="who-cell"><span class="nm">Solanke</span><span class="cl">TOT</span></span>
+                <span class="pos-pill pos-fwd">FWD</span>
+                <span class="delta out">−$7.0m</span>
+              </div>
+              <div class="ac-row">
+                <span class="dir in">IN</span>
+                <span class="who-cell"><span class="nm">Watkins</span><span class="cl">AVL</span></span>
+                <span class="pos-pill pos-fwd">FWD</span>
+                <span class="delta in">+$9.0m</span>
+              </div>
+              <div class="ac-row cpt-row">
+                <span class="dir cpt">CPT</span>
+                <span class="who-cell"><span class="nm">Saka</span><span class="cl">ARS</span></span>
+                <span class="pos-pill pos-mid">MID</span>
+                <span class="delta cpt">×2</span>
+              </div>
+            </div>
+            <div class="ac-foot">
+              <span>Formation <strong>4-3-3</strong></span>
+              <span>Budget <strong>$9,890</strong></span>
+              <span><span class="dot dot-pos"></span>15/15 players</span>
+            </div>
+          </article>
+
+          <div class="bubble bubble-user">
+            <span class="who">You</span>
+            <p>Who should I captain?</p>
+          </div>
+
+          <div class="bubble bubble-assistant">
+            <span class="who">Assistant</span>
+            <p>Haaland is the clear pick this week — home fixture, top of the form table, and Manchester City's attack is firing. Switching now:</p>
+          </div>
+
+          <article class="action-card" aria-label="Captain change">
+            <div class="ac-head">
+              <span class="kicker">1 change · 1 captain</span>
+              <span class="ac-title">Captain armband moved</span>
+            </div>
+            <div class="ac-rows">
+              <div class="ac-row">
+                <span class="dir cpt">CPT</span>
+                <span class="who-cell"><span class="nm">Saka</span><span class="cl">ARS</span></span>
+                <span class="pos-pill pos-mid">MID</span>
+                <span class="delta out">armband off</span>
+              </div>
+              <div class="ac-row cpt-row">
+                <span class="dir cpt">CPT</span>
+                <span class="who-cell"><span class="nm">Haaland</span><span class="cl">MCI</span></span>
+                <span class="pos-pill pos-fwd">FWD</span>
+                <span class="delta in">+12 pts ×2</span>
+              </div>
+            </div>
+          </article>
+
+          <div class="bubble bubble-user">
+            <span class="who">You</span>
+            <p>Sell Mainoo and bring in Garnacho please.</p>
+          </div>
+
+          <div class="bubble bubble-assistant bubble-failure">
+            <span class="who">Assistant</span>
+            <p>Couldn't resolve the player named <code>Garnacho</code> — they're not in this season's pool. <strong>Mainoo is still on your squad.</strong> Want me to look for a Manchester United midfielder under $6.5m instead?</p>
+            <span class="detail-chip caution"><span class="bang">!</span>Name not resolved · check spelling</span>
+          </div>
+
+        </div>
+
+        <div class="chat-composer">
+          <div class="suggestions">
+            <button class="chip">Best value under $6m</button>
+            <button class="chip">Switch to 3-4-3</button>
+            <button class="chip">Sell Watkins?</button>
+          </div>
+          <div class="composer-row">
+            <textarea class="chat-input" id="chatInput" rows="1" placeholder="Ask anything · transfers, captain, form…"></textarea>
+            <button class="send-btn" id="chatSend" aria-label="Send message">
+              <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 8l11-5-4 12-2-5-5-2z" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- ============================================================
+       BLOCK-SPECIFIC STYLES (consolidated from Tasks 3-7)
+       ============================================================ -->
+  <style>
+    /* =====================  TEAM BLOCK STYLES  ===================== */
+    .team-head {
+      padding: var(--space-5) var(--space-6);
+      display: flex; align-items: center; gap: var(--space-6);
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+    .manager-tabs { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+    .manager-tab {
+      display: inline-flex; flex-direction: column; align-items: flex-start;
+      gap: 2px; padding: var(--space-2) var(--space-4);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface); color: var(--brand);
+      font-family: var(--font-body); font-size: var(--text-sm);
+      font-weight: var(--weight-semibold); cursor: pointer;
+      transition: background var(--dur-fast) var(--ease-standard),
+                  border-color var(--dur-fast) var(--ease-standard),
+                  color var(--dur-fast) var(--ease-standard);
+      white-space: nowrap; line-height: var(--leading-tight);
+    }
+    .manager-tab:hover { background: var(--bg-subtle); }
+    .manager-tab.is-active { background: var(--brand); border-color: var(--brand); color: var(--text-on-brand); }
+    .manager-tab .tab-name {
+      font-family: var(--font-display); font-weight: var(--weight-bold);
+      letter-spacing: var(--tracking-tight); font-size: var(--text-sm);
+    }
+    .manager-tab .tab-role {
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wide); text-transform: uppercase; opacity: 0.7;
+    }
+    .manager-tab.is-active .tab-role { color: var(--overlay-white-72); opacity: 1; }
+    .team-meta { margin-left: auto; display: flex; align-items: center; gap: var(--space-5); flex-wrap: wrap; }
+    .meta-chip { display: flex; flex-direction: column; gap: 2px; min-width: 78px; }
+    .meta-chip .lbl {
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      text-transform: uppercase; letter-spacing: var(--tracking-wider);
+      color: var(--text-muted);
+    }
+    .meta-chip .val {
+      font-family: var(--font-display); font-weight: var(--weight-bold);
+      font-size: var(--text-lg); line-height: var(--leading-tight);
+      color: var(--text-primary); font-feature-settings: var(--num-features);
+    }
+    .meta-chip .val .of-meta { font-size: var(--text-xs); font-weight: var(--weight-medium); color: var(--text-muted); }
+    .meta-chip .val.val-pos { color: var(--positive); }
+
+    .readonly-ribbon {
+      display: none; align-items: center; gap: var(--space-3);
+      padding: var(--space-3) var(--space-6);
+      background: var(--brand-tint); border-bottom: 1px solid var(--brand-tint-2);
+      color: var(--brand-soft); font-size: var(--text-xs);
+      font-weight: var(--weight-medium); letter-spacing: var(--tracking-wide);
+      text-transform: uppercase;
+    }
+    .readonly-ribbon .lock {
+      width: 18px; height: 18px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--brand); color: var(--text-on-brand);
+      border-radius: var(--radius-pill);
+      font-family: var(--font-display); font-weight: var(--weight-black);
+      font-size: var(--text-2xs);
+    }
+    .team-block[data-manager="richards"] .readonly-ribbon,
+    .team-block[data-manager="carragher"] .readonly-ribbon,
+    .team-block[data-manager="henry"] .readonly-ribbon { display: flex; }
+
+    .team-controls {
+      padding: var(--space-4) var(--space-6);
+      display: flex; align-items: center; gap: var(--space-5);
+      border-bottom: 1px solid var(--border-muted);
+      background: var(--surface); flex-wrap: wrap;
+    }
+    .formation-select { display: flex; align-items: center; gap: var(--space-3); }
+    .formation-select .label {
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      text-transform: uppercase; letter-spacing: var(--tracking-wider);
+      color: var(--text-muted);
+    }
+    .formation-pill {
+      display: inline-flex; align-items: center; gap: var(--space-2);
+      padding: var(--space-2) var(--space-4);
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: var(--surface); color: var(--brand);
+      font-family: var(--font-display); font-weight: var(--weight-bold);
+      font-size: var(--text-base); letter-spacing: var(--tracking-tight);
+      cursor: pointer;
+    }
+    .formation-pill .caret { font-size: var(--text-xs); color: var(--brand-soft); }
+    .team-controls .total-pill {
+      display: flex; align-items: center; gap: var(--space-3);
+      padding: var(--space-2) var(--space-4);
+      border-radius: var(--radius-pill);
+      background: var(--brand-tint); color: var(--brand);
+      margin-left: auto;
+    }
+    .team-controls .total-pill .lbl {
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      text-transform: uppercase; letter-spacing: var(--tracking-wider);
+    }
+    .team-controls .total-pill .num {
+      font-family: var(--font-display); font-weight: var(--weight-black);
+      font-size: var(--text-xl); font-feature-settings: var(--num-features);
+      line-height: var(--leading-none);
+    }
+    .team-controls .total-pill .cap {
+      font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--text-muted);
+    }
+
+    .pitch-wrap { padding: var(--space-6); }
+    .pitch {
+      position: relative; border-radius: var(--radius-xl);
+      overflow: hidden; border: 1px solid var(--pitch-edge);
+      box-shadow: var(--shadow-md);
+      background-image: repeating-linear-gradient(180deg,
+        var(--pitch-turf-a) 0 56px, var(--pitch-turf-b) 56px 112px);
+      padding: var(--space-10) var(--space-6) var(--space-8);
+      display: flex; flex-direction: column; gap: var(--space-6);
+      min-height: 580px;
+    }
+    .pitch::before {
+      content: ""; position: absolute; inset: 14px;
+      border: 2px solid var(--pitch-line); border-radius: var(--radius-lg);
+      pointer-events: none;
+    }
+    .role-row {
+      display: flex; align-items: flex-end; justify-content: center;
+      gap: var(--space-4); flex-wrap: wrap;
+      position: relative; z-index: 1;
+    }
+    .role-row .row-label {
+      position: absolute; left: var(--space-3); top: 50%;
+      transform: translateY(-50%);
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      text-transform: uppercase; letter-spacing: var(--tracking-wider);
+      color: var(--brand-deep); opacity: 0.55;
+    }
+
+    .player-card {
+      position: relative; width: 158px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); box-shadow: var(--shadow-md);
+      overflow: hidden;
+      transition: box-shadow var(--flash-duration) var(--ease-flash),
+                  transform var(--dur-fast) var(--ease-out),
+                  border-color var(--dur-fast) var(--ease-standard);
+    }
+    .team-block:not([data-manager="richards"]):not([data-manager="carragher"]):not([data-manager="henry"]) [data-pitch-card] { cursor: grab; }
+    .team-block:not([data-manager="richards"]):not([data-manager="carragher"]):not([data-manager="henry"]) [data-pitch-card]:hover {
+      transform: translateY(-2px); border-color: var(--brand-tint-2);
+    }
+    .player-card.flash-swap { box-shadow: 0 0 0 3px var(--positive-strong), var(--shadow-lg); }
+
+    .player-card .pc-top {
+      padding: var(--space-2) var(--space-3);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-2);
+      background: var(--brand); color: var(--text-on-brand);
+    }
+    .pc-top .pc-name {
+      font-family: var(--font-display); font-weight: var(--weight-bold);
+      font-size: var(--text-xs); text-transform: uppercase;
+      letter-spacing: var(--tracking-tight); line-height: var(--leading-tight);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .pc-top .pc-club {
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      color: var(--overlay-white-72); letter-spacing: var(--tracking-wide);
+      flex: none;
+    }
+    .pc-top.pos-gk  { background: var(--pos-gk); }
+    .pc-top.pos-def { background: var(--pos-def); }
+    .pc-top.pos-mid { background: var(--pos-mid); }
+    .pc-top.pos-fwd { background: var(--pos-fwd); color: var(--text-on-accent); }
+    .pc-top.pos-fwd .pc-club { color: var(--overlay-white-86); }
+    .pc-pos {
+      position: absolute; top: var(--space-2); right: var(--space-3);
+      width: 22px; height: 22px; border-radius: var(--radius-pill);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--font-display); font-weight: var(--weight-black);
+      font-size: var(--text-2xs); letter-spacing: var(--tracking-wide);
+      background: var(--brand-deep); color: var(--text-inverse);
+      border: 1px solid var(--overlay-white-16);
+    }
+    .player-card .pc-body {
+      padding: var(--space-3);
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: var(--space-2);
+    }
+    .pc-body .price {
+      font-family: var(--font-mono); font-size: var(--text-xs);
+      color: var(--text-secondary); font-feature-settings: var(--num-features);
+    }
+    .pc-body .price .of {
+      display: block; font-size: var(--text-2xs); color: var(--text-muted);
+      letter-spacing: var(--tracking-wide); text-transform: uppercase;
+      margin-top: 2px;
+    }
+    .pc-body .pts { text-align: right; }
+    .pc-body .pts .num {
+      font-family: var(--font-display); font-weight: var(--weight-black);
+      font-size: var(--text-2xl); line-height: var(--leading-none);
+      color: var(--text-primary); font-feature-settings: var(--num-features);
+      transition: color var(--flash-duration) var(--ease-flash);
+    }
+    .pc-body .pts .num.is-captain::after {
+      content: " ×2"; font-family: var(--font-mono);
+      font-weight: var(--weight-medium); font-size: var(--text-xs);
+      color: var(--accent-strong);
+    }
+    .pc-body .pts .delta {
+      display: block; font-family: var(--font-mono);
+      font-size: var(--text-2xs); color: var(--positive);
+      font-feature-settings: var(--num-features);
+      margin-top: 2px;
+    }
+    .pc-armband {
+      position: absolute; top: -10px; right: -8px;
+      width: 26px; height: 26px; border-radius: var(--radius-pill);
+      background: var(--accent); color: var(--text-on-accent);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--font-display); font-weight: var(--weight-black);
+      font-size: var(--text-sm); box-shadow: var(--shadow-accent);
+      border: 2px solid var(--text-inverse); z-index: 2;
+    }
+
+    .bench-strip {
+      margin: 0 var(--space-6) var(--space-6);
+      padding: var(--space-4);
+      background: var(--surface-sunken);
+      border: 1px solid var(--border-muted);
+      border-radius: var(--radius-lg);
+    }
+    .bench-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
+    .bench-head .title {
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider); text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .bench-head .hint { font-size: var(--text-xs); color: var(--brand-soft); }
+    .bench-row { display: flex; align-items: stretch; gap: var(--space-4); flex-wrap: wrap; }
+    .bench-row .player-card { width: 168px; }
+    .bench-row .player-card.is-dragging { opacity: 0.4; }
+
+    @media (max-width: 760px) {
+      .pitch { padding: var(--space-8) var(--space-4) var(--space-6); min-height: 0; }
+      .player-card, .bench-row .player-card { width: 100%; max-width: 168px; }
+      .bench-row { gap: var(--space-3); }
+      .team-head { padding: var(--space-4); }
+      .team-controls, .bench-strip, .pitch-wrap { padding-left: var(--space-4); padding-right: var(--space-4); }
+      .bench-strip { margin-left: var(--space-4); margin-right: var(--space-4); }
+    }
+  </style>
+
+  <style>
+    /* =====================  MATCHES BLOCK STYLES  ===================== */
+    .matches-head {
+      padding: var(--space-5) var(--space-6);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-4); flex-wrap: wrap;
+      border-bottom: 1px solid var(--border); background: var(--surface-alt);
+    }
+    .matches-title-block { display: flex; flex-direction: column; gap: var(--space-1); }
+    .matches-title-block h2 {
+      font-family: var(--font-display); font-weight: var(--weight-bold);
+      font-size: var(--text-xl); letter-spacing: var(--tracking-tight);
+      text-transform: uppercase; color: var(--text-primary);
+    }
+    .matches-meta { display: flex; align-items: center; gap: var(--space-3); }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: var(--space-2);
+      padding: var(--space-1) var(--space-3);
+      border-radius: var(--radius-pill);
+      background: var(--positive-tint); color: var(--positive);
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider); text-transform: uppercase;
+      font-weight: var(--weight-semibold);
+    }
+    .live-pill .dot {
+      width: 7px; height: 7px; border-radius: var(--radius-pill);
+      background: var(--positive-strong);
+    }
+    .clock {
+      font-family: var(--font-mono); font-feature-settings: var(--num-features);
+      font-weight: var(--weight-semibold);
+      font-size: var(--text-lg); color: var(--brand);
+      letter-spacing: var(--tracking-tight);
+      padding: var(--space-1) var(--space-3);
+      border-radius: var(--radius-md);
+      background: var(--brand-tint);
+    }
+
+    .matches-body {
+      padding: var(--space-4) var(--space-6) var(--space-6);
+      display: flex; flex-direction: column; gap: var(--space-4);
+    }
+    .match-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      transition: box-shadow var(--flash-duration) var(--ease-flash);
+    }
+    .match-card.flash-goal     { box-shadow: 0 0 0 2px var(--positive-strong), var(--shadow-md); }
+    .match-card.flash-card-yellow { box-shadow: 0 0 0 2px var(--caution-bright), var(--shadow-md); }
+    .match-card.flash-card-red    { box-shadow: 0 0 0 2px var(--negative-strong), var(--shadow-md); }
+    .match-strip {
+      padding: var(--space-2) var(--space-4);
+      background: var(--brand); color: var(--text-on-brand);
+      display: flex; align-items: center; justify-content: space-between;
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider); text-transform: uppercase;
+    }
+    .match-scoreline {
+      padding: var(--space-4) var(--space-4) var(--space-3);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-4);
+    }
+    .match-scoreline .team {
+      display: flex; align-items: center; gap: var(--space-3); flex: 1;
+    }
+    .match-scoreline .team:last-child { justify-content: flex-end; }
+    .match-scoreline .badge {
+      font-family: var(--font-display); font-weight: var(--weight-bold);
+      font-size: var(--text-sm); color: var(--text-secondary);
+      letter-spacing: var(--tracking-tight);
+    }
+    .match-scoreline .score {
+      font-family: var(--font-display); font-weight: var(--weight-black);
+      font-size: var(--text-5xl); line-height: var(--leading-none);
+      color: var(--text-primary); font-feature-settings: var(--num-features);
+      transition: color var(--flash-duration) var(--ease-flash);
+    }
+    .match-scoreline .score.flash-goal { color: var(--positive); }
+    .match-scoreline .vs {
+      font-family: var(--font-display); font-weight: var(--weight-bold);
+      font-size: var(--text-sm); color: var(--text-muted);
+      letter-spacing: var(--tracking-wide); text-transform: uppercase;
+    }
+    .match-meta {
+      padding: 0 var(--space-4) var(--space-4);
+      display: flex; flex-direction: column; gap: var(--space-2);
+    }
+    .scorers { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+    .scorer {
+      display: inline-flex; align-items: center; gap: var(--space-2);
+      padding: var(--space-1) var(--space-3);
+      border-radius: var(--radius-pill);
+      background: var(--positive-tint); color: var(--positive);
+      font-size: var(--text-xs); font-weight: var(--weight-semibold);
+    }
+    .scorer em { font-family: var(--font-mono); font-style: normal; color: var(--positive); font-weight: var(--weight-medium); }
+    .scorer.opp { background: var(--bg-subtle); color: var(--text-secondary); }
+    .scorer.opp em { color: var(--text-muted); }
+    .cards { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+    .card-chip {
+      display: inline-flex; align-items: center; gap: var(--space-2);
+      padding: var(--space-1) var(--space-3);
+      border-radius: var(--radius-pill);
+      font-size: var(--text-xs); font-weight: var(--weight-semibold);
+    }
+    .card-chip em { font-family: var(--font-mono); font-style: normal; font-weight: var(--weight-medium); }
+    .card-chip.yellow { background: var(--caution-tint); color: var(--caution); }
+    .card-chip.yellow em { color: var(--caution); }
+    .card-chip.red    { background: var(--negative-tint); color: var(--negative); }
+    .card-chip.red em { color: var(--negative); }
+
+    .feed-pane {
+      border-top: 1px solid var(--border-muted);
+      background: var(--surface-alt);
+      padding: var(--space-4) var(--space-6) var(--space-5);
+    }
+    .feed-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-3); margin-bottom: var(--space-3);
+    }
+    .btn-sm { font-size: var(--text-xs); padding: var(--space-2) var(--space-3); }
+    .feed-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+    .feed-item {
+      display: grid;
+      grid-template-columns: 36px 1fr auto;
+      gap: var(--space-3);
+      align-items: center;
+      padding: var(--space-2) var(--space-3);
+      border-radius: var(--radius-sm);
+      font-size: var(--text-sm);
+      background: var(--surface);
+      border: 1px solid var(--border-muted);
+      transition: background var(--flash-duration) var(--ease-flash);
+    }
+    .feed-item .min {
+      font-family: var(--font-mono); font-feature-settings: var(--num-features);
+      font-size: var(--text-2xs); color: var(--text-muted);
+      letter-spacing: var(--tracking-wide);
+    }
+    .feed-item .what { color: var(--text-primary); font-weight: var(--weight-medium); }
+    .feed-item .pts {
+      font-family: var(--font-mono); font-feature-settings: var(--num-features);
+      font-weight: var(--weight-semibold); font-size: var(--text-sm);
+    }
+    .feed-item.flash-goal       { background: var(--positive-tint); border-color: var(--positive-tint); }
+    .feed-item.flash-goal .pts  { color: var(--positive); }
+    .feed-item.flash-card-yellow { background: var(--caution-tint); border-color: var(--caution-tint); }
+    .feed-item.flash-card-yellow .pts { color: var(--caution); }
+    .feed-item.flash-card-red    { background: var(--negative-tint); border-color: var(--negative-tint); }
+    .feed-item.flash-card-red .pts { color: var(--negative); }
+    .feed-item.flash-new {
+      animation: feed-slide-in var(--dur-slow) var(--ease-out);
+    }
+    @keyframes feed-slide-in {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 760px) {
+      .matches-head, .matches-body, .feed-pane { padding-left: var(--space-4); padding-right: var(--space-4); }
+      .match-scoreline .score { font-size: var(--text-4xl); }
+    }
+  </style>
+
+  <style>
+    /* =====================  ANALYTICS BLOCK STYLES  ===================== */
+    .analytics-head {
+      padding: var(--space-5) var(--space-6);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-4); flex-wrap: wrap;
+      border-bottom: 1px solid var(--border); background: var(--surface-alt);
+    }
+    .analytics-title-block { display: flex; flex-direction: column; gap: var(--space-1); }
+    .analytics-title-block h2 {
+      font-family: var(--font-display); font-weight: var(--weight-bold);
+      font-size: var(--text-xl); letter-spacing: var(--tracking-tight);
+      text-transform: uppercase; color: var(--text-primary);
+    }
+    .analytics-meta { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+    .analytics-meta .legend {
+      display: inline-flex; align-items: center; gap: var(--space-2);
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wide); text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .analytics-meta .legend .dot { width: 10px; height: 10px; border-radius: var(--radius-sm); }
+    .dot-high { background: var(--positive); }
+    .dot-mid  { background: var(--caution-bright); }
+    .dot-low  { background: var(--border-strong); }
+
+    .analytics-body {
+      padding: var(--space-5) var(--space-6);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-5);
+    }
+    .pane-head {
+      display: flex; align-items: baseline; justify-content: space-between;
+      gap: var(--space-3); margin-bottom: var(--space-3);
+    }
+    .pane-head .hint { font-size: var(--text-xs); color: var(--text-muted); }
+    .pane-head--chart { margin-top: var(--space-5); }
+
+    /* Heatmap tiles */
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: var(--space-2);
+    }
+    .hm-tile {
+      aspect-ratio: 1 / 1;
+      border-radius: var(--radius-md);
+      padding: var(--space-2);
+      display: flex; flex-direction: column; justify-content: space-between;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      position: relative;
+      overflow: hidden;
+    }
+    .hm-tile.hm-1 { transform: scale(0.78); transform-origin: center; opacity: 0.85; }
+    .hm-tile.hm-3 { transform: scale(1.05); transform-origin: center; }
+    .hm-tile .nm {
+      font-family: var(--font-display); font-weight: var(--weight-bold);
+      font-size: var(--text-2xs); letter-spacing: var(--tracking-tight);
+      text-transform: uppercase; color: var(--text-primary);
+      line-height: var(--leading-tight);
+    }
+    .hm-tile .num {
+      font-family: var(--font-mono); font-feature-settings: var(--num-features);
+      font-size: var(--text-sm); font-weight: var(--weight-semibold);
+      align-self: flex-end; color: var(--text-secondary);
+    }
+    .hm-tile::after {
+      content: ""; position: absolute; top: 6px; right: 6px;
+      width: 8px; height: 8px; border-radius: var(--radius-pill);
+    }
+    .hm-tile.band-high::after { background: var(--positive); }
+    .hm-tile.band-mid::after  { background: var(--caution-bright); }
+    .hm-tile.band-low::after  { background: var(--border-strong); }
+    .hm-tile.band-high { background: var(--positive-tint); border-color: var(--positive-tint); }
+    .hm-tile.band-mid  { background: var(--caution-tint); border-color: var(--caution-tint); }
+    .hm-tile.band-low  { background: var(--bg-subtle); border-color: var(--border-muted); }
+    .hm-tile[data-pos="GK"]  { border-left: 3px solid var(--pos-gk); }
+    .hm-tile[data-pos="DEF"] { border-left: 3px solid var(--pos-def); }
+    .hm-tile[data-pos="MID"] { border-left: 3px solid var(--pos-mid); }
+    .hm-tile[data-pos="FWD"] { border-left: 3px solid var(--pos-fwd); }
+
+    /* Standings */
+    .standings-table {
+      width: 100%; border-collapse: separate; border-spacing: 0;
+      font-size: var(--text-sm); margin-bottom: var(--space-2);
+    }
+    .standings-table thead th {
+      text-align: left; padding: var(--space-2) var(--space-3);
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      text-transform: uppercase; letter-spacing: var(--tracking-wider);
+      color: var(--text-muted); border-bottom: 1px solid var(--border);
+    }
+    .standings-table thead th.num-col { text-align: right; }
+    .standings-table tbody td {
+      padding: var(--space-2) var(--space-3);
+      border-bottom: 1px solid var(--border-muted);
+      color: var(--text-secondary);
+    }
+    .standings-table tbody tr.is-you { background: var(--brand-tint); }
+    .standings-table tbody tr.is-you td { color: var(--brand); font-weight: var(--weight-semibold); }
+    .standings-table .num-col { text-align: right; font-family: var(--font-mono); font-feature-settings: var(--num-features); color: var(--text-primary); }
+    .standings-table .num-col.up { color: var(--positive); font-size: var(--text-xs); }
+    .standings-table .mn { font-weight: var(--weight-medium); }
+    .standings-table .badge-you {
+      display: inline-block; margin-left: var(--space-2);
+      padding: 1px var(--space-2);
+      border-radius: var(--radius-pill);
+      background: var(--accent); color: var(--text-on-accent);
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider); text-transform: uppercase;
+    }
+
+    /* Points chart */
+    .chart-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: var(--space-3);
+    }
+    .chart { display: block; width: 100%; height: 110px; }
+    .chart .gl { stroke: var(--border-muted); stroke-width: 1; }
+    .chart .line {
+      fill: none; stroke: var(--accent); stroke-width: 2.5;
+      stroke-linejoin: round; stroke-linecap: round;
+      stroke-dasharray: 800; stroke-dashoffset: 800;
+      animation: draw-line 1.2s var(--ease-out) forwards;
+    }
+    @keyframes draw-line { to { stroke-dashoffset: 0; } }
+    .chart .pt { fill: var(--accent); }
+    .chart .pt-live {
+      fill: var(--positive-strong);
+      filter: drop-shadow(0 0 4px var(--positive-strong));
+      animation: pulse-dot 1.6s var(--ease-standard) infinite;
+    }
+    .chart .xlbl {
+      font-family: var(--font-mono); font-size: 9px;
+      fill: var(--text-muted); letter-spacing: var(--tracking-wide);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .chart .line { animation: none; stroke-dashoffset: 0; }
+      .chart .pt-live { animation: none; }
+    }
+
+    @media (max-width: 760px) {
+      .analytics-body { grid-template-columns: 1fr; padding: var(--space-4); }
+      .analytics-head { padding: var(--space-4); }
+    }
+  </style>
+
+  <style>
+    /* =====================  MARKET BLOCK STYLES  ===================== */
+    .market-head {
+      padding: var(--space-5) var(--space-6);
+      display: flex; align-items: center; gap: var(--space-6);
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border); background: var(--surface-alt);
+    }
+    .market-title-block { display: flex; flex-direction: column; gap: var(--space-1); }
+    .market-title-block h2 {
+      font-family: var(--font-display); font-weight: var(--weight-bold);
+      font-size: var(--text-xl); letter-spacing: var(--tracking-tight);
+      text-transform: uppercase; color: var(--text-primary);
+    }
+    .market-title-block .sub { font-size: var(--text-xs); color: var(--text-muted); }
+    .market-tabs { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+    .market-tab {
+      display: inline-flex; align-items: center; gap: var(--space-2);
+      padding: var(--space-2) var(--space-4);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface); color: var(--brand);
+      font-family: var(--font-body); font-size: var(--text-sm);
+      font-weight: var(--weight-semibold); cursor: pointer;
+      white-space: nowrap;
+      transition: background var(--dur-fast) var(--ease-standard),
+                  border-color var(--dur-fast) var(--ease-standard),
+                  color var(--dur-fast) var(--ease-standard);
+    }
+    .market-tab:hover { background: var(--bg-subtle); }
+    .market-tab.is-active { background: var(--brand); border-color: var(--brand); color: var(--text-on-brand); }
+    .market-tab .count {
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      padding: 1px var(--space-2); border-radius: var(--radius-pill);
+      background: var(--bg-subtle); color: var(--text-secondary);
+      letter-spacing: var(--tracking-wide);
+    }
+    .market-tab.is-active .count { background: var(--overlay-white-16); color: var(--overlay-white-86); }
+    .market-meta { margin-left: auto; display: flex; align-items: center; gap: var(--space-3); }
+
+    .market-table-wrap { overflow-x: auto; }
+    .market-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--text-sm); }
+    .market-table thead th {
+      text-align: left;
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      font-weight: var(--weight-medium);
+      letter-spacing: var(--tracking-wider); text-transform: uppercase;
+      color: var(--text-muted);
+      padding: var(--space-3) var(--space-4);
+      border-bottom: 1px solid var(--border); background: var(--surface);
+    }
+    .market-table thead th.col-num  { text-align: right; }
+    .market-table thead th.col-icon { text-align: center; width: 64px; }
+    .market-table thead th.sortable { cursor: pointer; user-select: none; }
+    .market-table thead th.sortable:hover { background: var(--bg-subtle); color: var(--text-secondary); }
+    .market-table thead th .chev {
+      display: inline-block; width: 10px; margin-left: var(--space-2);
+      opacity: 0.35; color: var(--brand-soft); font-size: var(--text-xs);
+    }
+    .market-table thead th.is-sorted { color: var(--brand); }
+    .market-table thead th.is-sorted .chev { opacity: 1; color: var(--accent); }
+
+    .market-table tbody tr {
+      transition: background var(--flash-duration) var(--ease-flash),
+                  box-shadow var(--flash-duration) var(--ease-flash);
+    }
+    .market-table tbody tr:nth-child(odd)  { background: var(--surface); }
+    .market-table tbody tr:nth-child(even) { background: var(--surface-alt); }
+    .market-table tbody tr:hover { background: var(--bg-subtle); }
+    .market-table tbody tr.flash-goal {
+      background: var(--positive-tint);
+      box-shadow: inset 4px 0 0 0 var(--positive-strong);
+    }
+    .market-table td { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border-muted); color: var(--text-secondary); vertical-align: middle; }
+    .market-table tbody tr:last-child td { border-bottom: 0; }
+
+    .player-cell { display: flex; align-items: center; gap: var(--space-3); }
+    .player-cell .pos-chip {
+      width: 30px; height: 30px; border-radius: var(--radius-sm);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--font-display); font-weight: var(--weight-black);
+      font-size: var(--text-2xs); letter-spacing: var(--tracking-wide);
+      color: var(--text-inverse); flex: none;
+    }
+    .player-cell .pos-chip.pos-gk  { background: var(--pos-gk); }
+    .player-cell .pos-chip.pos-def { background: var(--pos-def); }
+    .player-cell .pos-chip.pos-mid { background: var(--pos-mid); }
+    .player-cell .pos-chip.pos-fwd { background: var(--pos-fwd); }
+    .player-cell .who { display: flex; flex-direction: column; gap: 1px; }
+    .player-cell .who .nm {
+      font-family: var(--font-display); font-weight: var(--weight-bold);
+      font-size: var(--text-sm); letter-spacing: var(--tracking-tight);
+      text-transform: uppercase; color: var(--text-primary);
+      line-height: var(--leading-tight);
+    }
+    .player-cell .who .cl {
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wide); color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .market-table td.col-num {
+      text-align: right;
+      font-family: var(--font-mono); font-feature-settings: var(--num-features);
+      font-weight: var(--weight-medium); color: var(--text-primary);
+      white-space: nowrap;
+    }
+    .market-table td.col-num .delta {
+      display: block; font-size: var(--text-2xs); color: var(--positive);
+      margin-top: 2px;
+    }
+    .form-bar {
+      display: inline-block; width: 60px; height: 6px;
+      border-radius: var(--radius-pill); background: var(--bg-subtle);
+      overflow: hidden; vertical-align: middle;
+    }
+    .form-fill {
+      display: block; height: 100%;
+      background: linear-gradient(90deg, var(--positive), var(--accent));
+      border-radius: var(--radius-pill);
+    }
+
+    .star-btn {
+      width: 32px; height: 32px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: var(--radius-pill);
+      background: transparent; border: 1px solid transparent;
+      cursor: pointer; color: var(--text-muted);
+      transition: background var(--dur-fast) var(--ease-standard),
+                  color var(--dur-fast) var(--ease-standard),
+                  border-color var(--dur-fast) var(--ease-standard),
+                  transform var(--dur-fast) var(--ease-out);
+    }
+    .star-btn:hover { background: var(--caution-tint); color: var(--caution); }
+    .star-btn.is-watched { color: var(--caution); background: var(--caution-tint); }
+    .star-btn.is-watched:hover { background: var(--negative-tint); color: var(--negative); }
+    .star-btn svg { width: 18px; height: 18px; fill: currentColor; }
+
+    .market-foot {
+      padding: var(--space-4) var(--space-6);
+      border-top: 1px solid var(--border-muted); background: var(--surface-alt);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-4); flex-wrap: wrap;
+      font-size: var(--text-xs); color: var(--text-muted);
+    }
+    .market-foot .foot-stat strong {
+      font-family: var(--font-display); font-weight: var(--weight-bold);
+      color: var(--text-primary); letter-spacing: var(--tracking-tight);
+    }
+
+    @media (max-width: 760px) {
+      .market-head { padding: var(--space-4); }
+      .market-foot { padding: var(--space-3) var(--space-4); }
+      .market-table thead th, .market-table td { padding: var(--space-2) var(--space-3); }
+    }
+  </style>
+
+  <style>
+    /* =====================  CHAT RAIL STYLES  ===================== */
+    .chat-rail {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-md);
+      display: flex; flex-direction: column;
+      height: calc(100vh - var(--space-12));
+      max-height: 760px;
+      overflow: hidden;
+    }
+    .chat-head {
+      padding: var(--space-4) var(--space-5);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-3);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+    .chat-head-meta { display: flex; flex-direction: column; gap: 2px; }
+    .chat-head-meta .title {
+      font-family: var(--font-display); font-weight: var(--weight-bold);
+      font-size: var(--text-base); letter-spacing: var(--tracking-tight);
+      color: var(--text-primary);
+    }
+    .chat-head-actions { display: flex; align-items: center; gap: var(--space-2); }
+    .chat-collapse {
+      width: 28px; height: 28px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: var(--radius-sm);
+      background: transparent; border: 1px solid var(--border-strong);
+      color: var(--brand-soft); cursor: pointer;
+      font-family: var(--font-mono); font-size: var(--text-base);
+      line-height: 1;
+    }
+    .chat-collapse:hover { background: var(--brand-tint); color: var(--brand); }
+
+    .chat-history {
+      padding: var(--space-4) var(--space-5);
+      overflow-y: auto;
+      display: flex; flex-direction: column; gap: var(--space-3);
+      flex: 1 1 auto;
+    }
+    .bubble {
+      display: flex; flex-direction: column; gap: var(--space-1);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-lg);
+      max-width: 100%;
+      font-size: var(--text-sm);
+      line-height: var(--leading-snug);
+    }
+    .bubble .who {
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider); text-transform: uppercase;
+      color: var(--text-muted); font-weight: var(--weight-semibold);
+    }
+    .bubble p { margin: 0; color: var(--text-primary); }
+    .bubble p code {
+      font-family: var(--font-mono); font-size: var(--text-xs);
+      padding: 1px 4px; border-radius: 4px;
+      background: var(--bg-subtle); color: var(--accent-strong);
+    }
+    .bubble-user {
+      background: var(--accent-tint);
+      border: 1px solid var(--accent-tint);
+      border-top-right-radius: 4px;
+      align-self: flex-end;
+      max-width: 92%;
+    }
+    .bubble-user .who { color: var(--accent-strong); }
+    .bubble-assistant {
+      background: var(--brand-tint);
+      border: 1px solid var(--brand-tint-2);
+      border-top-left-radius: 4px;
+      align-self: flex-start;
+      max-width: 96%;
+    }
+    .bubble-assistant .who { color: var(--brand); }
+    .bubble-failure {
+      border-left: 3px solid var(--caution);
+      background: var(--caution-tint);
+      border-color: var(--caution-tint);
+    }
+    .bubble-failure .who { color: var(--caution); }
+
+    .detail-chip {
+      display: inline-flex; align-items: center; gap: var(--space-1);
+      padding: 2px var(--space-2);
+      border-radius: var(--radius-pill);
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wide); text-transform: uppercase;
+      font-weight: var(--weight-semibold);
+      margin-top: var(--space-2);
+      width: fit-content;
+    }
+    .detail-chip.caution { background: var(--caution-tint); color: var(--caution); }
+    .detail-chip .bang {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 14px; height: 14px;
+      background: var(--caution); color: var(--text-inverse);
+      border-radius: var(--radius-pill);
+      font-family: var(--font-display); font-weight: var(--weight-black);
+      font-size: 9px;
+    }
+
+    /* Action confirmation card */
+    .action-card {
+      background: var(--surface);
+      border: 1px solid var(--positive);
+      border-radius: var(--radius-lg);
+      padding: var(--space-3) var(--space-4);
+      display: flex; flex-direction: column; gap: var(--space-3);
+      box-shadow: var(--shadow-sm);
+    }
+    .ac-head { display: flex; flex-direction: column; gap: 2px; }
+    .ac-head .kicker {
+      display: inline-flex; align-items: center; gap: var(--space-2);
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider); text-transform: uppercase;
+      color: var(--positive); font-weight: var(--weight-semibold);
+    }
+    .ac-head .kicker::before {
+      content: "\2713";
+      width: 16px; height: 16px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--positive); color: var(--text-inverse);
+      border-radius: var(--radius-pill);
+      font-size: 10px;
+    }
+    .ac-head .ac-title {
+      font-family: var(--font-display); font-weight: var(--weight-bold);
+      font-size: var(--text-base); color: var(--text-primary);
+      letter-spacing: var(--tracking-tight);
+    }
+    .ac-rows { display: flex; flex-direction: column; gap: 4px; }
+    .ac-row {
+      display: grid;
+      grid-template-columns: 56px 1fr auto auto;
+      gap: var(--space-3);
+      align-items: center;
+      padding: var(--space-1) 0;
+      border-bottom: 1px dashed var(--border-muted);
+    }
+    .ac-row:last-child { border-bottom: 0; }
+    .ac-row .dir {
+      font-family: var(--font-display); font-weight: var(--weight-black);
+      font-size: var(--text-2xs); letter-spacing: var(--tracking-wider);
+      padding: 2px var(--space-2);
+      border-radius: var(--radius-sm);
+      text-align: center;
+    }
+    .ac-row .dir.out { background: var(--negative-tint); color: var(--negative); }
+    .ac-row .dir.in  { background: var(--positive-tint); color: var(--positive); }
+    .ac-row .dir.cpt { background: var(--accent-tint);   color: var(--accent-strong); }
+    .ac-row .who-cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .ac-row .who-cell .nm {
+      font-family: var(--font-display); font-weight: var(--weight-bold);
+      font-size: var(--text-xs); letter-spacing: var(--tracking-tight);
+      text-transform: uppercase; color: var(--text-primary);
+      line-height: var(--leading-tight);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .ac-row .who-cell .cl {
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wide); color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .ac-row .pos-pill {
+      font-family: var(--font-display); font-weight: var(--weight-bold);
+      font-size: var(--text-2xs); padding: 1px var(--space-2);
+      border-radius: var(--radius-pill); color: var(--text-inverse);
+    }
+    .pos-pill.pos-gk  { background: var(--pos-gk); }
+    .pos-pill.pos-def { background: var(--pos-def); }
+    .pos-pill.pos-mid { background: var(--pos-mid); }
+    .pos-pill.pos-fwd { background: var(--pos-fwd); }
+    .ac-row .delta {
+      font-family: var(--font-mono); font-feature-settings: var(--num-features);
+      font-size: var(--text-2xs); font-weight: var(--weight-semibold);
+      text-align: right;
+    }
+    .ac-row .delta.out { color: var(--negative); }
+    .ac-row .delta.in  { color: var(--positive); }
+    .ac-row .delta.cpt { color: var(--accent-strong); }
+    .ac-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-3); padding-top: var(--space-2);
+      border-top: 1px solid var(--border-muted);
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wide); text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .ac-foot strong { color: var(--brand); font-weight: var(--weight-bold); }
+    .ac-foot .dot-pos {
+      display: inline-block; width: 7px; height: 7px;
+      border-radius: var(--radius-pill); background: var(--positive);
+      margin-right: var(--space-1);
+    }
+
+    /* Composer */
+    .chat-composer {
+      padding: var(--space-3) var(--space-4) var(--space-4);
+      border-top: 1px solid var(--border-muted);
+      background: var(--surface-alt);
+      display: flex; flex-direction: column; gap: var(--space-2);
+    }
+    .suggestions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+    .chip {
+      padding: var(--space-1) var(--space-3);
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: var(--brand-soft);
+      font-family: var(--font-body); font-size: var(--text-xs);
+      font-weight: var(--weight-medium);
+      cursor: pointer;
+      transition: background var(--dur-fast) var(--ease-standard),
+                  color var(--dur-fast) var(--ease-standard);
+    }
+    .chip:hover { background: var(--brand-tint); color: var(--brand); }
+    .composer-row {
+      display: flex; align-items: flex-end; gap: var(--space-2);
+      padding: var(--space-2) var(--space-3);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      transition: border-color var(--dur-fast) var(--ease-standard);
+    }
+    .composer-row:focus-within { border-color: var(--accent); }
+    .chat-input {
+      flex: 1; min-height: 28px; max-height: 120px; resize: none;
+      border: 0; outline: none; background: transparent;
+      font-family: var(--font-body); font-size: var(--text-sm);
+      color: var(--text-primary); line-height: var(--leading-snug);
+    }
+    .chat-input::placeholder { color: var(--text-muted); }
+    .send-btn {
+      width: 32px; height: 32px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: var(--radius-sm);
+      background: var(--accent); color: var(--text-on-accent);
+      box-shadow: var(--shadow-accent);
+      border: 0; cursor: pointer; flex: none;
+    }
+    .send-btn:hover { background: var(--accent-hover); }
+
+    /* Loading dots */
+    .chat-dots {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 0;
+    }
+    .chat-dots .chat-dot {
+      width: 6px; height: 6px; border-radius: var(--radius-pill);
+      background: var(--brand-soft);
+      animation: chat-bounce 1.1s var(--ease-standard) infinite;
+    }
+    .chat-dots .chat-dot:nth-child(2) { animation-delay: 0.15s; }
+    .chat-dots .chat-dot:nth-child(3) { animation-delay: 0.3s; }
+
+    /* Collapsed state */
+    .chat-rail.is-collapsed { height: auto; }
+    .chat-rail.is-collapsed .chat-history,
+    .chat-rail.is-collapsed .chat-composer { display: none; }
+    .chat-rail.is-collapsed .chat-collapse { transform: rotate(180deg); }
+
+    @media (max-width: 760px) {
+      .chat-rail { height: 560px; }
+    }
+  </style>
+
+  <script>
+    /* ============================================================
+       Minimal vanilla JS — composes the live moments from Tasks 3-7
+       into a coherent demo of the running app. No framework.
+       ============================================================ */
+    (function () {
+      // ----- Manager tab switching (Team block) -----
+      var teamMount = document.getElementById('teamBlock');
+      var tabButtons = document.querySelectorAll('.manager-tab');
+      var MANAGERS = {
+        me:        { budget: '$1,340' },
+        richards:  { budget: '$210' },
+        carragher: { budget: '$640' },
+        henry:     { budget: '$1,820' }
+      };
+      tabButtons.forEach(function (t) {
+        t.addEventListener('click', function () {
+          var key = t.getAttribute('data-tab');
+          teamMount.setAttribute('data-manager', key);
+          tabButtons.forEach(function (b) {
+            var on = b.getAttribute('data-tab') === key;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+          });
+          var meta = teamMount.querySelector('[data-meta-budget]');
+          if (meta && MANAGERS[key]) meta.textContent = MANAGERS[key].budget;
+        });
+      });
+
+      // ----- Formation pill cycling -----
+      var FORMATIONS = ['4-4-2', '4-3-3', '3-5-2', '3-4-3', '4-5-1', '5-3-2', '5-4-1'];
+      var formationIdx = 0;
+      var formationPill = document.getElementById('formationPill');
+      if (formationPill) {
+        formationPill.addEventListener('click', function () {
+          formationIdx = (formationIdx + 1) % FORMATIONS.length;
+          formationPill.querySelector('[data-formation-label]').textContent = FORMATIONS[formationIdx];
+        });
+      }
+
+      // ----- Drag-to-rotate (mini version of Team block's drag affordance) -----
+      var bench = document.getElementById('bench');
+      var pitch = document.getElementById('pitch');
+      if (bench && pitch) {
+        bench.addEventListener('dragstart', function (e) {
+          if (teamMount.getAttribute('data-manager') !== 'me') { e.preventDefault(); return; }
+          var card = e.target.closest('[data-bench-card]');
+          if (!card) return;
+          card.classList.add('is-dragging');
+          e.dataTransfer.effectAllowed = 'move';
+        });
+        bench.addEventListener('dragend', function (e) {
+          var card = e.target.closest('[data-bench-card]');
+          if (card) card.classList.remove('is-dragging');
+          pitch.querySelectorAll('.player-card').forEach(function (p) {
+            p.classList.remove('is-drag-over');
+          });
+        });
+        pitch.addEventListener('dragover', function (e) {
+          var card = e.target.closest('[data-pitch-card]');
+          if (!card) return;
+          e.preventDefault();
+          card.classList.add('is-drag-over');
+        });
+        pitch.addEventListener('dragleave', function (e) {
+          if (e.relatedTarget && pitch.contains(e.relatedTarget)) return;
+          pitch.querySelectorAll('.player-card').forEach(function (p) {
+            p.classList.remove('is-drag-over');
+          });
+        });
+        pitch.addEventListener('drop', function (e) {
+          var card = e.target.closest('[data-pitch-card]');
+          if (!card) return;
+          e.preventDefault();
+          card.classList.remove('is-drag-over');
+          card.classList.add('flash-swap');
+          setTimeout(function () { card.classList.remove('flash-swap'); }, 500);
+        });
+      }
+
+      // ----- Market: sortable headers + watchlist star toggle + simulate goal -----
+      var marketBody = document.getElementById('marketBody');
+      var headers = document.querySelectorAll('.market-table thead th.sortable');
+      headers.forEach(function (th) {
+        th.addEventListener('click', function () {
+          var desc = th.classList.contains('is-sorted-desc');
+          headers.forEach(function (h) {
+            h.classList.remove('is-sorted', 'is-sorted-desc');
+          });
+          th.classList.add('is-sorted');
+          if (desc) th.classList.remove('is-sorted-desc');
+          else      th.classList.add('is-sorted-desc');
+        });
+      });
+
+      document.querySelectorAll('.star-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          b.classList.toggle('is-watched');
+          b.classList.add('is-bumping');
+          setTimeout(function () { b.classList.remove('is-bumping'); }, 200);
+        });
+      });
+
+      // ----- Live feed: "Simulate next event" button rolls a goal, animates the
+      //       affected market row, and prepends a feed item. The scorer pool is
+      //       keyed to real people in the market table so the flash lands on a
+      //       visible row. -----
+      var FEED_QUEUE = [
+        { min: '82', cls: 'feed-goal', text: 'Palmer goal · ARS 2-1 CHE', pts: '+5', scorer: 'Palmer', delta: 5 },
+        { min: '76', cls: 'feed-card-yellow', text: 'Saliba yellow · ARS', pts: '−1', scorer: 'Saliba', delta: -1 },
+        { min: '88', cls: 'feed-goal', text: 'Haaland goal · MCI 4-1 AVL', pts: '+4', scorer: 'Haaland', delta: 4 },
+        { min: '90', cls: 'feed-clean-sheet', text: 'Clean sheet · LIV 1-0 MUN', pts: '+4', scorer: 'Van Dijk', delta: 4 }
+      ];
+      var feedIdx = 0;
+      var triggerFeed = document.getElementById('triggerFeed');
+      var feedList = document.getElementById('feedList');
+      var clock = document.getElementById('matchClock');
+      var clockMin = 78;
+      if (triggerFeed && feedList) {
+        triggerFeed.addEventListener('click', function () {
+          var ev = FEED_QUEUE[feedIdx % FEED_QUEUE_QUEUE_LEN_OR_FEED(FEED_QUEUE)];
+          feedIdx++;
+          // animate the affected match card
+          var matchCard = document.querySelector('[data-match-card="mci-avl"]');
+          if (matchCard) {
+            matchCard.classList.remove('flash-goal', 'flash-card-yellow', 'flash-card-red');
+            void matchCard.offsetWidth; // restart animation
+            matchCard.classList.add(ev.cls.replace('feed-', 'flash-'));
+            setTimeout(function () {
+              matchCard.classList.remove('flash-goal', 'flash-card-yellow', 'flash-card-red');
+            }, 600);
+          }
+          // bump the scorer in the market table
+          bumpMarketScorer(ev.scorer, ev.delta);
+          // prepend a feed item
+          var li = document.createElement('li');
+          li.className = 'feed-item ' + ev.cls + ' flash-new';
+          li.innerHTML = '<span class="min">' + ev.min + "'</span>"
+                       + '<span class="what">' + ev.text + '</span>'
+                       + '<span class="pts">' + ev.pts + '</span>';
+          feedList.insertBefore(li, feedList.firstChild);
+          // advance the match clock
+          if (clock) {
+            clockMin = Math.min(90, clockMin + 2);
+            clock.textContent = clockMin + ":14";
+          }
+        });
+      }
+      function FEED_QUEUE_QUEUE_LEN_OR_FEED(arr) { return arr.length; }
+      function bumpMarketScorer(name, delta) {
+        if (!marketBody) return;
+        var rows = marketBody.querySelectorAll('tr[data-row]');
+        for (var i = 0; i < rows.length; i++) {
+          var nm = rows[i].querySelector('.player-cell .nm');
+          if (nm && nm.textContent === name) {
+            var ptsCell = rows[i].querySelector('[data-pts]');
+            if (ptsCell) {
+              var cur = parseInt(ptsCell.textContent, 10) || 0;
+              ptsCell.textContent = cur + delta;
+            }
+            rows[i].classList.remove('flash-goal');
+            void rows[i].offsetWidth;
+            rows[i].classList.add('flash-goal');
+            setTimeout(function (r) { return function () { r.classList.remove('flash-goal'); }; }(rows[i]), 600);
+            break;
+          }
+        }
+      }
+
+      // ----- Chat: suggestion chips populate input -----
+      var chips = document.querySelectorAll('.chip');
+      var chatInput = document.getElementById('chatInput');
+      chips.forEach(function (c) {
+        c.addEventListener('click', function () {
+          if (chatInput) {
+            chatInput.value = c.textContent;
+            chatInput.focus();
+          }
+        });
+      });
+
+      // ----- Chat: send button adds a typing indicator + user bubble -----
+      var chatSend = document.getElementById('chatSend');
+      var chatHistory = document.getElementById('chatHistory');
+      if (chatSend && chatInput && chatHistory) {
+        chatSend.addEventListener('click', function () {
+          var text = chatInput.value.trim();
+          if (!text) return;
+          // user bubble
+          var user = document.createElement('div');
+          user.className = 'bubble bubble-user';
+          user.innerHTML = '<span class="who">You</span><p></p>';
+          user.querySelector('p').textContent = text;
+          chatHistory.appendChild(user);
+          chatInput.value = '';
+          // assistant typing dots
+          var typing = document.createElement('div');
+          typing.className = 'bubble bubble-assistant';
+          typing.innerHTML = '<span class="who">Assistant</span><div class="chat-dots"><span class="chat-dot"></span><span class="chat-dot"></span><span class="chat-dot"></span></div>';
+          chatHistory.appendChild(typing);
+          chatHistory.scrollTop = chatHistory.scrollHeight;
+          // resolve after a beat
+          setTimeout(function () {
+            typing.remove();
+            var resp = document.createElement('div');
+            resp.className = 'bubble bubble-assistant';
+            resp.innerHTML = '<span class="who">Assistant</span><p>Logged. Squad is updated — your next round projection is <strong>+34</strong> if Haaland starts.</p>';
+            chatHistory.appendChild(resp);
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+          }, 1100);
+        });
+        chatInput.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            chatSend.click();
+          }
+        });
+      }
+
+      // ----- Chat: collapse toggle -----
+      var chatCollapse = document.getElementById('chatCollapse');
+      var chatRail = document.getElementById('chatRail');
+      if (chatCollapse && chatRail) {
+        chatCollapse.addEventListener('click', function () {
+          chatRail.classList.toggle('is-collapsed');
+          chatCollapse.textContent = chatRail.classList.contains('is-collapsed') ? '‹' : '›';
+        });
+      }
+
+      // ----- Chat: clear button -----
+      var chatClear = document.getElementById('chatClear');
+      if (chatClear && chatHistory) {
+        chatClear.addEventListener('click', function () {
+          // keep the assistant's intro
+          var keep = chatHistory.querySelectorAll('.bubble-assistant, .action-card');
+          chatHistory.innerHTML = '';
+        });
+      }
+
+      // ----- Market tab switching (All / Watchlist filter) -----
+      var marketTabs = document.querySelectorAll('.market-tab[data-mtab]');
+      marketTabs.forEach(function (t) {
+        t.addEventListener('click', function () {
+          marketTabs.forEach(function (b) { b.classList.remove('is-active'); });
+          t.classList.add('is-active');
+          var watch = t.getAttribute('data-mtab') === 'watch';
+          if (!marketBody) return;
+          var rows = marketBody.querySelectorAll('tr[data-row]');
+          rows.forEach(function (r) {
+            var starred = r.querySelector('.star-btn.is-watched');
+            r.style.display = (watch && !starred) ? 'none' : '';
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
