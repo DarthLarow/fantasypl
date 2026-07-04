@@ -1,0 +1,1138 @@
+<!-- @dsCard group="Analytics" -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FantasyPL — Analytics Block (Heatmap, Standings, Points History)</title>
+
+  <!-- Web fonts for the preview. Downstream apps load their own; tokens.css
+       carries robust fallbacks so the system degrades gracefully offline. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Saira+Expanded:wght@500;600;700;800&family=Hanken+Grotesk:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- The single source of truth. -->
+  <link rel="stylesheet" href="./tokens.css" />
+
+  <style>
+    /* ---- Preview-page-only presentation. Every value below is a token. ---- */
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg-base);
+      color: var(--text-secondary);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      line-height: var(--leading-normal);
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, h4 { margin: 0; color: var(--text-primary); line-height: var(--leading-tight); }
+
+    /* Reused structural devices — match the other design files. */
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      font-weight: var(--weight-medium);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    /* ---- Buttons (preview toolbar only) ---- */
+    .btn {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--weight-semibold);
+      border-radius: var(--radius-md);
+      padding: var(--space-3) var(--space-5);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background var(--dur-fast) var(--ease-standard),
+                  border-color var(--dur-fast) var(--ease-standard),
+                  color var(--dur-fast) var(--ease-standard),
+                  transform var(--dur-fast) var(--ease-out);
+      display: inline-flex; align-items: center; gap: var(--space-2);
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn-secondary { background: transparent; color: var(--brand); border-color: var(--border-strong); }
+    .btn-secondary:hover { background: var(--brand-tint); border-color: var(--brand-tint-2); }
+    .btn-secondary.is-active {
+      background: var(--brand-tint);
+      border-color: var(--brand-tint-2);
+      color: var(--brand);
+      box-shadow: inset 0 0 0 1px var(--brand-tint-2);
+    }
+
+    /* ==========  PREVIEW TOOLBAR (review furniture, not the component)  ========== */
+    .preview-toolbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: var(--space-5) var(--space-6);
+    }
+    .preview-toolbar-inner {
+      max-width: var(--content-max);
+      margin: 0 auto;
+      display: flex;
+      align-items: flex-end;
+      gap: var(--space-6);
+      flex-wrap: wrap;
+    }
+    .toolbar-group { display: flex; flex-direction: column; gap: var(--space-2); }
+    .preview-toolbar-btns { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+    .preview-toolbar-note {
+      margin: 0;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      flex-basis: 100%;
+    }
+
+    /* ==========  THE COMPONENT — analytics block  ========== */
+    .preview-stage { padding: var(--space-10) var(--space-6); }
+    .preview-stage-inner { max-width: var(--content-max); margin: 0 auto; }
+
+    .analytics-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    /* ---- Head ---- */
+    .analytics-head {
+      padding: var(--space-5) var(--space-6);
+      display: flex;
+      align-items: center;
+      gap: var(--space-6);
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+    .analytics-title-block { display: flex; flex-direction: column; gap: var(--space-1); }
+    .analytics-title-block h2 {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-xl);
+      letter-spacing: var(--tracking-tight);
+      text-transform: uppercase;
+      color: var(--text-primary);
+    }
+    .analytics-title-block .sub {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    .analytics-meta {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: var(--space-5);
+      flex-wrap: wrap;
+    }
+    .meta-stat {
+      display: flex; flex-direction: column; gap: 2px; min-width: 78px;
+    }
+    .meta-stat .lbl {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      text-transform: uppercase;
+      letter-spacing: var(--tracking-wider);
+      color: var(--text-muted);
+    }
+    .meta-stat .val {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-lg);
+      line-height: var(--leading-tight);
+      color: var(--text-primary);
+      font-feature-settings: var(--num-features);
+    }
+
+    /* ---- Body: three sub-panels ---- */
+    .analytics-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: 0;
+    }
+    @media (max-width: 1080px) {
+      .analytics-body { grid-template-columns: 1fr; }
+    }
+    /* Right column splits standings (top) + points history (bottom) */
+    .analytics-right {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+      border-left: 1px solid var(--border-muted);
+    }
+    @media (max-width: 1080px) {
+      .analytics-right { grid-template-rows: auto auto; border-left: 0; border-top: 1px solid var(--border-muted); }
+    }
+
+    /* ---- Sub-panel scaffold ---- */
+    .subpanel {
+      padding: var(--space-6);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-5);
+      min-width: 0;
+    }
+    .subpanel + .subpanel { border-top: 1px solid var(--border-muted); }
+    .subpanel-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-4);
+      flex-wrap: wrap;
+    }
+    .subpanel-head .title {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-lg);
+      letter-spacing: var(--tracking-tight);
+      text-transform: uppercase;
+      color: var(--text-primary);
+    }
+    .subpanel-head .desc {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      max-width: 38ch;
+      text-align: right;
+    }
+
+    /* =========================================================
+       1) SQUAD HEATMAP
+       Treemap-style: each player = a rectangle. Width ∝ price.
+       Fill colour ∝ per-round points performance (semantic palette).
+       ========================================================= */
+    .heatmap-legend {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      text-transform: uppercase;
+      letter-spacing: var(--tracking-wide);
+      color: var(--text-muted);
+    }
+    .heatmap-legend .swatch-row {
+      display: flex; align-items: center; gap: var(--space-2);
+    }
+    .heatmap-legend .chip {
+      width: 14px; height: 14px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+    }
+    .heatmap-legend .chip.h-low    { background: var(--negative-tint); }
+    .heatmap-legend .chip.h-mid    { background: var(--caution-tint); }
+    .heatmap-legend .chip.h-high   { background: var(--positive-tint); }
+    .heatmap-legend .chip.h-empty  { background: var(--bg-subtle); }
+
+    .heatmap {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      grid-auto-rows: minmax(0, 1fr);
+      gap: var(--space-2);
+      padding: var(--space-3);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      min-height: 320px;
+    }
+
+    /* Each tile is a column with 1..3 rows. Row count = "weight" tier of price.
+       Tiers derived from the price distribution (cheapest third = 1 row,
+       mid third = 2 rows, top third = 3 rows). The grid-row span sets size,
+       so visually a $14m tile occupies triple the vertical space of a $4.5m tile. */
+    .heat-tile {
+      position: relative;
+      border-radius: var(--radius-md);
+      padding: var(--space-3);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--space-2);
+      overflow: hidden;
+      transition: transform var(--dur-fast) var(--ease-out),
+                  box-shadow var(--dur-fast) var(--ease-standard);
+      cursor: default;
+      border: 1px solid transparent;
+    }
+    .heat-tile:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-md);
+      z-index: 2;
+    }
+    .heat-tile .ht-name {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-sm);
+      letter-spacing: var(--tracking-tight);
+      text-transform: uppercase;
+      line-height: var(--leading-tight);
+      color: var(--text-primary);
+      /* truncate to one line; the numeric handle carries the rest */
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .heat-tile .ht-meta {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+    .heat-tile .ht-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .heat-tile .ht-club {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wide);
+      color: var(--text-muted);
+    }
+    .heat-tile .ht-price {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
+      font-feature-settings: var(--num-features);
+    }
+    .heat-tile .ht-pts {
+      font-family: var(--font-display);
+      font-weight: var(--weight-black);
+      font-size: var(--text-2xl);
+      line-height: var(--leading-none);
+      letter-spacing: var(--tracking-tighter);
+      font-feature-settings: var(--num-features);
+      color: var(--text-primary);
+    }
+
+    /* Colour band — semantic palette mapped to round-4 points. Captain's tile
+       carries an armband chip in the top-left corner. */
+    .heat-tile.tier-1 { grid-row: span 1; }
+    .heat-tile.tier-2 { grid-row: span 2; }
+    .heat-tile.tier-3 { grid-row: span 3; }
+
+    /* Performance colour bands — same semantic palette used elsewhere
+       (--positive / --caution / --negative plus their tints). No new tokens. */
+    .heat-tile.band-high { background: var(--positive-tint); border-color: var(--positive); }
+    .heat-tile.band-high .ht-pts { color: var(--positive-strong); }
+    .heat-tile.band-mid  { background: var(--caution-tint);  border-color: var(--caution); }
+    .heat-tile.band-mid  .ht-pts { color: var(--caution); }
+    .heat-tile.band-low  { background: var(--negative-tint); border-color: var(--negative); }
+    .heat-tile.band-low  .ht-pts { color: var(--negative); }
+    .heat-tile.band-empty {
+      background: var(--bg-subtle);
+      border-color: var(--border);
+      color: var(--text-muted);
+    }
+    .heat-tile.band-empty .ht-pts { color: var(--text-muted); }
+    .heat-tile.band-empty .ht-name { color: var(--text-muted); }
+
+    /* Captain armband — reuses the established chip from style-guide / team-block. */
+    .heat-tile .ht-armband {
+      position: absolute;
+      top: -10px; left: -10px;
+      width: 24px; height: 24px;
+      border-radius: var(--radius-pill);
+      background: var(--accent);
+      color: var(--text-on-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-weight: var(--weight-black);
+      font-size: var(--text-xs);
+      box-shadow: var(--shadow-accent);
+      border: 2px solid var(--text-inverse);
+      z-index: 1;
+    }
+
+    /* Position glyph — small chip in the top-right corner of each tile. */
+    .heat-tile .ht-pos {
+      position: absolute;
+      top: var(--space-2);
+      right: var(--space-2);
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wide);
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--brand);
+      border: 1px solid var(--border);
+    }
+    .heat-tile.band-empty .ht-pos { background: var(--surface); }
+
+    /* =========================================================
+       2) LEAGUE STANDINGS
+       ========================================================= */
+    .standings {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .standings-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-sm);
+    }
+    .standings-table thead th {
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      font-weight: var(--weight-semibold);
+      text-transform: uppercase;
+      letter-spacing: var(--tracking-wider);
+      color: var(--text-muted);
+      padding: var(--space-3) var(--space-4);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+      white-space: nowrap;
+    }
+    .standings-table tbody td {
+      padding: var(--space-3) var(--space-4);
+      border-bottom: 1px solid var(--border-muted);
+      vertical-align: middle;
+    }
+    .standings-table tbody tr:last-child td { border-bottom: 0; }
+    .standings-table tbody tr:nth-child(even) td { background: var(--surface-alt); }
+    .standings-table tbody tr.is-leader td { background: var(--brand-tint); }
+    .standings-table tbody tr.is-me td {
+      /* the human manager's row — magenta stripe so it stands out in the
+         league table at a glance, but stays inside the semantic system */
+      background: var(--accent-tint);
+    }
+    .standings-table tbody tr.is-me.is-leader td {
+      background: linear-gradient(0deg, var(--accent-tint), var(--accent-tint));
+    }
+
+    /* numeric columns — right aligned, tabular figures, display face */
+    .standings-table .num {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      color: var(--text-primary);
+      font-feature-settings: var(--num-features);
+      text-align: right;
+      white-space: nowrap;
+    }
+    .standings-table .num.delta-up   { color: var(--positive); }
+    .standings-table .num.delta-down { color: var(--negative); }
+    .standings-table .num.muted      { color: var(--text-muted); font-weight: var(--weight-medium); }
+
+    .standings-table .rank {
+      font-family: var(--font-display);
+      font-weight: var(--weight-black);
+      font-size: var(--text-lg);
+      color: var(--brand);
+      letter-spacing: var(--tracking-tight);
+      font-feature-settings: var(--num-features);
+      width: 56px;
+      text-align: right;
+    }
+    .standings-table tr.is-leader .rank { color: var(--accent); }
+    .standings-table .manager-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .standings-table .manager-name {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-sm);
+      letter-spacing: var(--tracking-tight);
+      color: var(--text-primary);
+      line-height: var(--leading-tight);
+    }
+    .standings-table .manager-role {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      text-transform: uppercase;
+      letter-spacing: var(--tracking-wide);
+      color: var(--text-muted);
+    }
+    .standings-table .you-pill {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      font-weight: var(--weight-semibold);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      color: var(--accent-strong);
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      padding: 1px 6px;
+      border-radius: var(--radius-sm);
+      margin-left: var(--space-2);
+      vertical-align: 1px;
+    }
+
+    /* =========================================================
+       3) POINTS HISTORY — SVG polyline chart
+       ========================================================= */
+    .history {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+    }
+    .history-summary {
+      display: flex;
+      gap: var(--space-5);
+      flex-wrap: wrap;
+      align-items: baseline;
+    }
+    .history-summary .total {
+      font-family: var(--font-display);
+      font-weight: var(--weight-black);
+      font-size: var(--text-3xl);
+      line-height: var(--leading-none);
+      letter-spacing: var(--tracking-tighter);
+      font-feature-settings: var(--num-features);
+      color: var(--text-primary);
+    }
+    .history-summary .total-lbl {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      text-transform: uppercase;
+      letter-spacing: var(--tracking-wider);
+      color: var(--text-muted);
+      margin-right: var(--space-2);
+    }
+    .history-summary .delta {
+      font-family: var(--font-mono);
+      font-weight: var(--weight-medium);
+      font-feature-settings: var(--num-features);
+      color: var(--positive);
+    }
+    .history-summary .delta.down { color: var(--negative); }
+
+    .chart {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 8;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-3);
+    }
+    .chart svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+    /* Y-axis gridlines use the soft border so they don't compete with data */
+    .chart .grid-line { stroke: var(--border-muted); stroke-width: 1; }
+    .chart .axis-line { stroke: var(--border); stroke-width: 1; }
+    .chart .axis-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      fill: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+    .chart .series {
+      fill: none;
+      stroke: var(--brand);
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    /* Area fill under the line — tokenized brand-tint, gives the broadcast feel */
+    .chart .series-area { fill: var(--brand-tint); }
+    /* Plot point — captain/marked round gets a magenta ring; others are brand dots */
+    .chart .point {
+      fill: var(--brand);
+      stroke: var(--surface);
+      stroke-width: 2;
+    }
+    .chart .point.is-captain { fill: var(--accent); stroke: var(--surface); }
+    .chart .point.is-current { fill: var(--accent); stroke: var(--surface); stroke-width: 3; }
+    .chart .point-label {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: 11px;
+      fill: var(--text-primary);
+      letter-spacing: -0.01em;
+      font-feature-settings: "tnum" 1, "lnum" 1;
+    }
+
+    /* Caption row beneath chart */
+    .chart-caption {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-4);
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      text-transform: uppercase;
+      letter-spacing: var(--tracking-wide);
+      color: var(--text-muted);
+    }
+
+    /* ---- Foot ---- */
+    .analytics-foot {
+      padding: var(--space-4) var(--space-6);
+      border-top: 1px solid var(--border-muted);
+      background: var(--surface-alt);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      flex-wrap: wrap;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+
+    /* Reduced motion — no chart animation, but layout still works. */
+    @media (prefers-reduced-motion: reduce) {
+      .heat-tile { transition: none; }
+    }
+
+    footer { padding: var(--space-8) 0; text-align: center; }
+    footer .eyebrow { display: block; }
+
+    @media (max-width: 720px) {
+      .heatmap { grid-template-columns: repeat(3, 1fr); min-height: 380px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ============================ PREVIEW TOOLBAR ============================ -->
+  <div class="preview-toolbar">
+    <div class="preview-toolbar-inner">
+      <div class="toolbar-group">
+        <span class="eyebrow">Manager</span>
+        <div class="preview-toolbar-btns" id="managerButtons">
+          <button class="btn btn-secondary is-active" data-demo-manager="me">My Team (You)</button>
+          <button class="btn btn-secondary" data-demo-manager="richards">Micah &ldquo;Big Spender&rdquo; Richards</button>
+          <button class="btn btn-secondary" data-demo-manager="carragher">Jamie &ldquo;The Analyst&rdquo; Carragher</button>
+          <button class="btn btn-secondary" data-demo-manager="henry">Thierry &ldquo;Balanced&rdquo; Henry</button>
+        </div>
+      </div>
+      <p class="preview-toolbar-note">
+        The heatmap uses tile area &prop; price (column weight) and tile colour &prop; per-round points (semantic palette — pitch green / amber / red). Standings shows every manager ranked by total points; switching the manager switches which squad's heatmap is shown. The points-history SVG polyline is the human manager's cumulative total across the five rounds of a six-club round-robin.
+      </p>
+    </div>
+  </div>
+
+  <!-- ============================ THE COMPONENT ============================ -->
+  <div class="preview-stage">
+    <div class="preview-stage-inner">
+
+      <div class="analytics-block" id="analyticsBlock">
+
+        <!-- -------- Head row -------- -->
+        <div class="analytics-head">
+          <div class="analytics-title-block">
+            <span class="eyebrow">Round 4 of 5 · Analytics</span>
+            <h2>Heatmap, standings &amp; points history</h2>
+            <span class="sub">One panel for your squad at a glance, the league table, and your running total</span>
+          </div>
+
+          <div class="analytics-meta">
+            <div class="meta-stat">
+              <span class="lbl">Rank</span>
+              <span class="val" data-stat-rank>2nd</span>
+            </div>
+            <div class="meta-stat">
+              <span class="lbl">Total pts</span>
+              <span class="val" data-stat-total>304</span>
+            </div>
+            <div class="meta-stat">
+              <span class="lbl">Budget left</span>
+              <span class="val" data-stat-budget>$1,340</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- -------- Body: heatmap (left) + standings / history (right) -------- -->
+        <div class="analytics-body">
+
+          <!-- ===== Heatmap ===== -->
+          <section class="subpanel" id="heatmapPanel">
+            <div class="subpanel-head">
+              <h3 class="title">Squad heatmap</h3>
+              <span class="desc">Tile area = price · Tile colour = points</span>
+            </div>
+
+            <div class="heatmap-legend" aria-label="Heatmap colour legend">
+              <span class="swatch-row"><span class="chip h-empty"></span>No data</span>
+              <span class="swatch-row"><span class="chip h-low"></span>0–3 pts</span>
+              <span class="swatch-row"><span class="chip h-mid"></span>4–7 pts</span>
+              <span class="swatch-row"><span class="chip h-high"></span>8+ pts</span>
+            </div>
+
+            <div class="heatmap" id="heatmap" aria-label="Squad heatmap"></div>
+
+            <p style="margin:0;font-size:var(--text-xs);color:var(--text-muted);">
+              <span class="eyebrow" style="margin-right:var(--space-2)">Reading it</span>
+              Bigger tiles = pricier players. Greener = earning their keep; red = bleeding points this round. Captain's tile wears the armband.
+            </p>
+          </section>
+
+          <!-- ===== Right column: standings (top) + history (bottom) ===== -->
+          <div class="analytics-right">
+
+            <!-- ----- Standings ----- -->
+            <section class="subpanel" id="standingsPanel">
+              <div class="subpanel-head">
+                <h3 class="title">League standings</h3>
+                <span class="desc">You vs the three named bot managers</span>
+              </div>
+
+              <div class="standings">
+                <table class="standings-table" aria-label="League standings">
+                  <thead>
+                    <tr>
+                      <th scope="col" style="width:56px">#</th>
+                      <th scope="col">Manager</th>
+                      <th scope="col" class="num" style="text-align:right">Total</th>
+                      <th scope="col" class="num" style="text-align:right">Last GW</th>
+                      <th scope="col" class="num" style="text-align:right">Budget</th>
+                    </tr>
+                  </thead>
+                  <tbody id="standingsBody"><!-- populated by JS --></tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- ----- Points history ----- -->
+            <section class="subpanel" id="historyPanel">
+              <div class="subpanel-head">
+                <h3 class="title">Points history</h3>
+                <span class="desc">Cumulative total across rounds 1–5</span>
+              </div>
+
+              <div class="history">
+                <div class="history-summary">
+                  <span>
+                    <span class="total-lbl">After R4</span>
+                    <span class="total" data-history-total>304</span>
+                  </span>
+                  <span class="delta" data-history-delta>+78 this round</span>
+                </div>
+
+                <div class="chart" id="chartHost" aria-label="Points history line chart">
+                  <!-- SVG polyline drawn by JS — token-driven colours -->
+                </div>
+
+                <div class="chart-caption">
+                  <span data-history-cap>Caption · Saka captain round 4 · ×2</span>
+                  <span>R1 · R2 · R3 · R4 · R5</span>
+                </div>
+              </div>
+            </section>
+
+          </div>
+        </div>
+
+        <!-- -------- Foot -------- -->
+        <div class="analytics-foot">
+          <span>Tile size = price weight · Tile fill = points performance · Polyline = cumulative total</span>
+          <span>5 of 5 rounds in a six-club round-robin season</span>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <footer>
+    <span class="eyebrow">FantasyPL · Analytics Block · tokens.css is the single source of truth</span>
+  </footer>
+
+  <script>
+    // ============================================================
+    //  Mock data — squads, per-round points, manager profiles
+    // ============================================================
+    // Squad shapes follow the team-block composition (2 GK, 5 DEF, 5 MID, 3 FWD)
+    // so the heatmap size grid (15 columns) makes sense. Prices and points are
+    // realistic for the curated 6-club pool.
+    //
+    // Each manager also carries a per-round points history (R1..R5) for the
+    // standings + history chart. Captains are fixed (each manager's named
+    // captain doubles their points that round).
+    (function () {
+      var mount = document.getElementById('analyticsBlock');
+
+      // The 15-player squad for each manager. `pts` is the round-4 haul so
+      // the heatmap shows the current round. Captain is marked separately.
+      // Column weights: tier-3 (top third by price) = 3 grid rows; tier-2 = 2;
+      // tier-1 (cheapest third) = 1. Tiles are placed into 15 grid columns
+      // in the order listed, sorted descending by price so biggest tiles sit
+      // left-to-right and the treemap reads like a price histogram.
+      var SQUADS = {
+        me: {
+          manager: 'You',
+          role: 'Human manager',
+          isHuman: true,
+          captain: 'Saka',
+          captainRound: 4,
+          budget: 1340,
+          total: 304,
+          rank: '2nd',
+          lastDelta: 78,
+          history: [42, 96, 148, 226, 304],   // cumulative after R1..R5
+          players: [
+            // tier 3 — top third by price
+            { name: 'Haaland',   club: 'MCI', pos: 'FWD', price: 14.0, pts: 11 },
+            { name: 'Saka',      club: 'ARS', pos: 'MID', price:  8.5, pts: 13, isCaptain: true },
+            { name: 'Palmer',    club: 'CHE', pos: 'MID', price:  7.5, pts:  9 },
+            { name: 'Watkins',   club: 'AVL', pos: 'FWD', price:  9.0, pts: 11 },
+            { name: 'Salah',     club: 'LIV', pos: 'MID', price: 10.0, pts: 12 },
+            // tier 2 — middle third
+            { name: 'Saliba',    club: 'ARS', pos: 'DEF', price:  6.0, pts:  6 },
+            { name: 'Raya',      club: 'ARS', pos: 'GK',  price:  5.5, pts:  7 },
+            { name: 'Van Dijk',  club: 'LIV', pos: 'DEF', price:  6.5, pts:  5 },
+            { name: 'Rice',      club: 'ARS', pos: 'MID', price:  6.5, pts:  4 },
+            { name: 'Rashford',  club: 'MUN', pos: 'MID', price:  7.0, pts:  8 },
+            // tier 1 — bottom third
+            { name: 'James',     club: 'CHE', pos: 'DEF', price:  5.5, pts:  2 },
+            { name: 'Cancelo',   club: 'MUN', pos: 'DEF', price:  5.0, pts:  1 },
+            { name: 'Mac Allister', club: 'LIV', pos: 'MID', price: 6.0, pts:  3 },
+            { name: 'Solanke',   club: 'TOT', pos: 'FWD', price:  7.0, pts:  2 },
+            { name: 'Henderson', club: 'CRY', pos: 'GK',  price:  4.5, pts:  0 }
+          ]
+        },
+
+        richards: {
+          manager: 'Micah &ldquo;Big Spender&rdquo; Richards',
+          role: 'Bot · Big spender',
+          isHuman: false,
+          captain: 'Haaland',
+          captainRound: 4,
+          budget: 210,
+          total: 312,
+          rank: '1st',
+          lastDelta: 84,
+          history: [38, 88, 152, 228, 312],
+          players: [
+            { name: 'Haaland',   club: 'MCI', pos: 'FWD', price: 14.0, pts: 16, isCaptain: true },
+            { name: 'Salah',     club: 'LIV', pos: 'MID', price: 13.0, pts: 14 },
+            { name: 'Saka',      club: 'ARS', pos: 'MID', price: 11.5, pts: 11 },
+            { name: 'Palmer',    club: 'CHE', pos: 'MID', price: 10.0, pts:  9 },
+            { name: 'Watkins',   club: 'AVL', pos: 'FWD', price: 10.5, pts: 12 },
+            { name: 'Van Dijk',  club: 'LIV', pos: 'DEF', price:  6.5, pts:  6 },
+            { name: 'Saliba',    club: 'ARS', pos: 'DEF', price:  6.5, pts:  4 },
+            { name: 'James',     club: 'CHE', pos: 'DEF', price:  6.0, pts:  3 },
+            { name: 'Raya',      club: 'ARS', pos: 'GK',  price:  5.5, pts:  2 },
+            { name: 'Mac Allister', club: 'LIV', pos: 'MID', price: 6.5, pts:  5 },
+            { name: 'Cancelo',   club: 'MUN', pos: 'DEF', price:  5.5, pts:  1 },
+            { name: 'Rashford',  club: 'MUN', pos: 'MID', price:  7.0, pts:  3 },
+            { name: 'Solanke',   club: 'TOT', pos: 'FWD', price:  7.5, pts:  2 },
+            { name: 'Bruno',     club: 'MUN', pos: 'MID', price:  6.0, pts:  4 },
+            { name: 'Pope',      club: 'NEW', pos: 'GK',  price:  5.5, pts:  0 }
+          ]
+        },
+
+        carragher: {
+          manager: 'Jamie &ldquo;The Analyst&rdquo; Carragher',
+          role: 'Bot · Stat-obsessed',
+          isHuman: false,
+          captain: 'Palmer',
+          captainRound: 4,
+          budget: 640,
+          total: 286,
+          rank: '3rd',
+          lastDelta: 72,
+          history: [40, 90, 142, 214, 286],
+          players: [
+            { name: 'Palmer',    club: 'CHE', pos: 'MID', price:  9.5, pts: 18, isCaptain: true },
+            { name: 'Haaland',   club: 'MCI', pos: 'FWD', price: 12.0, pts: 12 },
+            { name: 'Saka',      club: 'ARS', pos: 'MID', price:  9.0, pts: 10 },
+            { name: 'Salah',     club: 'LIV', pos: 'MID', price: 10.5, pts: 11 },
+            { name: 'Watkins',   club: 'AVL', pos: 'FWD', price:  8.5, pts:  8 },
+            { name: 'Van Dijk',  club: 'LIV', pos: 'DEF', price:  6.0, pts:  5 },
+            { name: 'Saliba',    club: 'ARS', pos: 'DEF', price:  6.0, pts:  6 },
+            { name: 'Raya',      club: 'ARS', pos: 'GK',  price:  5.0, pts:  6 },
+            { name: 'James',     club: 'CHE', pos: 'DEF', price:  5.5, pts:  2 },
+            { name: 'Rashford',  club: 'MUN', pos: 'MID', price:  7.0, pts:  6 },
+            { name: 'Rice',      club: 'ARS', pos: 'MID', price:  6.5, pts:  4 },
+            { name: 'Mac Allister', club: 'LIV', pos: 'MID', price: 5.5, pts:  3 },
+            { name: 'Solanke',   club: 'TOT', pos: 'FWD', price:  6.5, pts:  2 },
+            { name: 'Cancelo',   club: 'MUN', pos: 'DEF', price:  5.0, pts:  1 },
+            { name: 'Henderson', club: 'CRY', pos: 'GK',  price:  4.5, pts:  2 }
+          ]
+        },
+
+        henry: {
+          manager: 'Thierry &ldquo;Balanced&rdquo; Henry',
+          role: 'Bot · Value hunter',
+          isHuman: false,
+          captain: 'Salah',
+          captainRound: 4,
+          budget: 1820,
+          total: 268,
+          rank: '4th',
+          lastDelta: 70,
+          history: [36, 80, 134, 204, 268],
+          players: [
+            { name: 'Salah',     club: 'LIV', pos: 'MID', price:  8.0, pts: 14, isCaptain: true },
+            { name: 'Saka',      club: 'ARS', pos: 'MID', price:  7.5, pts: 11 },
+            { name: 'Palmer',    club: 'CHE', pos: 'MID', price:  6.5, pts:  9 },
+            { name: 'Haaland',   club: 'MCI', pos: 'FWD', price:  9.5, pts: 10 },
+            { name: 'Watkins',   club: 'AVL', pos: 'FWD', price:  7.5, pts:  8 },
+            { name: 'Saliba',    club: 'ARS', pos: 'DEF', price:  5.0, pts:  5 },
+            { name: 'Van Dijk',  club: 'LIV', pos: 'DEF', price:  5.5, pts:  6 },
+            { name: 'Raya',      club: 'ARS', pos: 'GK',  price:  4.5, pts:  7 },
+            { name: 'James',     club: 'CHE', pos: 'DEF', price:  4.5, pts:  2 },
+            { name: 'Rice',      club: 'ARS', pos: 'MID', price:  5.5, pts:  4 },
+            { name: 'Rashford',  club: 'MUN', pos: 'MID', price:  6.0, pts:  5 },
+            { name: 'Mac Allister', club: 'LIV', pos: 'MID', price: 5.0, pts:  3 },
+            { name: 'Cancelo',   club: 'MUN', pos: 'DEF', price:  4.5, pts:  1 },
+            { name: 'Solanke',   club: 'TOT', pos: 'FWD', price:  6.0, pts:  2 },
+            { name: 'Henderson', club: 'CRY', pos: 'GK',  price:  4.0, pts:  0 }
+          ]
+        }
+      };
+
+      // -------------------------------------------------------
+      //  Render heatmap
+      // -------------------------------------------------------
+      // Algorithm: sort players descending by price, then assign grid-row
+      // spans based on rank: the 5 most expensive players take 2 rows each
+      // (tier-3, biggest tile), the next 5 take 1 row (tier-2), and the
+      // cheapest 5 take 1 row (tier-1). 5 tier-3 (10 cells) + 10 tier-2/1
+      // (10 cells) = 20 cells in a 5-column × 4-row grid.
+      //
+      // Tiles flow left-to-right into a 5-column grid; auto-flow places them
+      // in column order so the resulting layout reads like a price histogram
+      // — most expensive top-left, cheapest bottom-right.
+      function tierFor(sortedIndex) {
+        if (sortedIndex < 5) return 3;
+        if (sortedIndex < 10) return 2;
+        return 1;
+      }
+
+      function bandFor(pts) {
+        if (pts == null) return 'band-empty';
+        if (pts >= 8) return 'band-high';
+        if (pts >= 4) return 'band-mid';
+        return 'band-low';
+      }
+
+      var heatmapEl = document.getElementById('heatmap');
+
+      function renderHeatmap(managerKey) {
+        var spec = SQUADS[managerKey];
+        if (!spec) return;
+        var sorted = spec.players.slice().sort(function (a, b) { return b.price - a.price; });
+        heatmapEl.innerHTML = sorted.map(function (p, idx) {
+          var tier = tierFor(idx);
+          var band = bandFor(p.pts);
+          var cap = p.isCaptain ? '<span class="ht-armband" title="Captain">C</span>' : '';
+          var name = p.name;
+          // Long names need an ellipsis — the numeric handle carries the rest.
+          return (
+            '<div class="heat-tile tier-' + tier + ' ' + band + '"' +
+                 ' data-player="' + name + '"' +
+                 ' title="' + name + ' · ' + p.club + ' · ' + p.pos + ' · $' + p.price.toFixed(1) + 'm · ' + p.pts + ' pts">' +
+              cap +
+              '<span class="ht-pos">' + p.pos + '</span>' +
+              '<span class="ht-name">' + name + '</span>' +
+              '<span class="ht-meta">' +
+                '<span class="ht-left">' +
+                  '<span class="ht-club">' + p.club + '</span>' +
+                  '<span class="ht-price">$' + p.price.toFixed(1) + 'm</span>' +
+                '</span>' +
+                '<span class="ht-pts">' + (p.pts == null ? '–' : p.pts) + '</span>' +
+              '</span>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      // -------------------------------------------------------
+      //  Render league standings
+      // -------------------------------------------------------
+      // Build from SQUADS so it stays in sync with the rest of the panel. Rows
+      // are sorted by total points (desc). Human manager row gets the magenta
+      // stripe; leader row gets the brand tint (and the magenta when the user
+      // is also leading).
+      var standingsBody = document.getElementById('standingsBody');
+
+      function rankDelta(curr, prev) {
+        var d = curr - prev;
+        if (d > 0) return '<span class="num delta-up">+' + d + '</span>';
+        if (d < 0) return '<span class="num delta-down">' + d + '</span>';
+        return '<span class="num muted">—</span>';
+      }
+
+      function renderStandings() {
+        // The previous cumulative total after R3 is the second-to-last entry.
+        var rows = Object.keys(SQUADS).map(function (key) {
+          var s = SQUADS[key];
+          return {
+            key: key,
+            name: s.manager,
+            role: s.role,
+            isHuman: !!s.isHuman,
+            total: s.total,
+            last: s.history[s.history.length - 1] - s.history[s.history.length - 2],
+            prev: s.history[s.history.length - 2],
+            budget: s.budget
+          };
+        });
+        rows.sort(function (a, b) { return b.total - a.total; });
+
+        standingsBody.innerHTML = rows.map(function (r, i) {
+          var rank = i + 1;
+          var cls = [];
+          if (rank === 1) cls.push('is-leader');
+          if (r.isHuman) cls.push('is-me');
+          var youPill = r.isHuman ? '<span class="you-pill">You</span>' : '';
+          return (
+            '<tr class="' + cls.join(' ') + '">' +
+              '<td class="rank">' + rank + '</td>' +
+              '<td>' +
+                '<div class="manager-cell">' +
+                  '<span class="manager-name">' + r.name + youPill + '</span>' +
+                  '<span class="manager-role">' + r.role + '</span>' +
+                '</div>' +
+              '</td>' +
+              '<td class="num">' + r.total + '</td>' +
+              '<td class="num">' + rankDelta(r.total, r.prev) + '</td>' +
+              '<td class="num muted">$' + r.budget.toLocaleString('en-US') + '</td>' +
+            '</tr>'
+          );
+        }).join('');
+      }
+
+      // -------------------------------------------------------
+      //  Render points-history chart (SVG polyline)
+      // -------------------------------------------------------
+      // Built from scratch — no charting library. The chart occupies a 16:8
+      // aspect-ratio container with 12px internal padding; the polyline
+      // coordinates are computed from the data so resizing keeps the line
+      // anchored to the right edges. Brand colour line + brand-tint area fill
+      // gives the broadcast feel; current-round point uses the magenta
+      // accent so the "where you are now" reads at a glance.
+      var chartHost = document.getElementById('chartHost');
+
+      function renderHistory(managerKey) {
+        var spec = SQUADS[managerKey];
+        if (!spec) return;
+        var data = spec.history.slice(); // R1..R5 cumulative totals
+        var maxY = Math.max.apply(null, data);
+        // Round up to a tidy axis max with a small headroom factor.
+        var axisMax = Math.ceil((maxY * 1.1) / 50) * 50;
+
+        // Internal padding so axis labels and stroke caps don't clip.
+        var W = 600, H = 300;
+        var padL = 44, padR = 18, padT = 18, padB = 30;
+        var innerW = W - padL - padR;
+        var innerH = H - padT - padB;
+
+        // Compute polyline points.
+        var pts = data.map(function (v, i) {
+          var x = padL + (i / (data.length - 1)) * innerW;
+          var y = padT + innerH - (v / axisMax) * innerH;
+          return { x: x, y: y, v: v, idx: i };
+        });
+
+        // Build SVG content. The chart uses token-derived colours only.
+        var polyStr = pts.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ');
+
+        // Area path — start at baseline below first point, trace the polyline,
+        // close at baseline below last point. The brand-tint fill gives the
+        // broadcast feel without obscuring the line itself.
+        var first = pts[0];
+        var last  = pts[pts.length - 1];
+        var areaPath =
+          'M ' + first.x.toFixed(1) + ' ' + (padT + innerH).toFixed(1) + ' ' +
+          pts.map(function (p) { return 'L ' + p.x.toFixed(1) + ' ' + p.y.toFixed(1); }).join(' ') + ' ' +
+          'L ' + last.x.toFixed(1) + ' ' + (padT + innerH).toFixed(1) + ' Z';
+
+        // Y-axis ticks — three evenly spaced lines + their labels.
+        var ticks = [0, 0.5, 1].map(function (t) {
+          var v = Math.round(axisMax * t);
+          var y = padT + innerH - t * innerH;
+          return { v: v, y: y };
+        });
+
+        var svg =
+          '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Cumulative points across rounds">' +
+            // gridlines
+            ticks.map(function (t) {
+              return '<line class="grid-line" x1="' + padL + '" y1="' + t.y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + t.y.toFixed(1) + '" />' +
+                     '<text class="axis-label" x="' + (padL - 8) + '" y="' + (t.y + 4).toFixed(1) + '" text-anchor="end">' + t.v + '</text>';
+            }).join('') +
+            // X-axis baseline
+            '<line class="axis-line" x1="' + padL + '" y1="' + (padT + innerH) + '" x2="' + (W - padR) + '" y2="' + (padT + innerH) + '" />' +
+            // X-axis round labels
+            pts.map(function (p, i) {
+              return '<text class="axis-label" x="' + p.x.toFixed(1) + '" y="' + (H - 10) + '" text-anchor="middle">R' + (i + 1) + '</text>';
+            }).join('') +
+            // Area under the line
+            '<path class="series-area" d="' + areaPath + '" />' +
+            // Polyline
+            '<polyline class="series" points="' + polyStr + '" />' +
+            // Points + labels
+            pts.map(function (p, i) {
+              var isCurrent = i === pts.length - 1;
+              var isCaptain = (i + 1) === spec.captainRound;
+              var dotCls = isCurrent ? 'is-current' : (isCaptain ? 'is-captain' : '');
+              var lblOffsetY = -10;
+              return (
+                '<circle class="point ' + dotCls + '" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (isCurrent ? 5.5 : 4) + '" />' +
+                '<text class="point-label" x="' + p.x.toFixed(1) + '" y="' + (p.y + lblOffsetY).toFixed(1) + '" text-anchor="middle">' + p.v + '</text>'
+              );
+            }).join('') +
+          '</svg>';
+
+        chartHost.innerHTML = svg;
+
+        // Summary + caption
+        var totalEl = mount.querySelector('[data-history-total]');
+        var deltaEl = mount.querySelector('[data-history-delta]');
+        var capEl   = mount.querySelector('[data-history-cap]');
+        if (totalEl) totalEl.textContent = spec.total;
+        if (deltaEl) {
+          var lastDelta = spec.lastDelta;
+          deltaEl.textContent = '+' + lastDelta + ' this round';
+          deltaEl.classList.remove('down');
+          if (lastDelta < 0) { deltaEl.textContent = lastDelta + ' this round'; deltaEl.classList.add('down'); }
+        }
+        if (capEl) capEl.textContent = 'Captain · ' + spec.captain + ' round ' + spec.captainRound + ' · ×2';
+      }
+
+      // -------------------------------------------------------
+      //  Toolbar / state
+      // -------------------------------------------------------
+      var managerButtons = document.querySelectorAll('[data-demo-manager]');
+      function setManager(key) {
+        if (!SQUADS[key]) return;
+        var spec = SQUADS[key];
+        // Header stats
+        mount.querySelector('[data-stat-rank]').textContent   = spec.rank;
+        mount.querySelector('[data-stat-total]').textContent  = spec.total;
+        mount.querySelector('[data-stat-budget]').textContent = '$' + spec.budget.toLocaleString('en-US');
+        // Sync active state on toolbar
+        managerButtons.forEach(function (b) {
+          b.classList.toggle('is-active', b.getAttribute('data-demo-manager') === key);
+        });
+        renderHeatmap(key);
+        renderHistory(key);
+        // Standings stay global — they show every manager, not just the one selected.
+      }
+
+      managerButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setManager(btn.getAttribute('data-demo-manager'));
+        });
+      });
+
+      // Initial render.
+      renderHeatmap('me');
+      renderStandings();
+      renderHistory('me');
+    })();
+  </script>
+</body>
+</html>
