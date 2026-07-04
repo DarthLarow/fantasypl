@@ -7,42 +7,13 @@ cd backend
 uv sync --extra dev   # Install all dependencies including test/lint tools
 ```
 
-## Market Data API
+## Where Things Live
 
-The market data subsystem lives in `app/market/`. Use these imports:
-
-```python
-from app.market import PriceCache, PriceUpdate, MarketDataSource, create_market_data_source
-```
-
-### Core Types
-
-- **`PriceUpdate`** — Immutable dataclass: `ticker`, `price`, `previous_price`, `timestamp`, plus properties `change`, `change_percent`, `direction` ("up"/"down"/"flat"), and `to_dict()` for JSON serialization.
-
-- **`PriceCache`** — Thread-safe in-memory store. Key methods:
-  - `update(ticker, price, timestamp=None) -> PriceUpdate`
-  - `get(ticker) -> PriceUpdate | None`
-  - `get_price(ticker) -> float | None`
-  - `get_all() -> dict[str, PriceUpdate]`
-  - `remove(ticker)`
-  - `version` property — monotonic counter, increments on every update (for SSE change detection)
-
-- **`MarketDataSource`** — Abstract interface implemented by `SimulatorDataSource` and `MassiveDataSource`. Lifecycle: `start(tickers)` -> `add_ticker()` / `remove_ticker()` -> `stop()`.
-
-- **`create_market_data_source(cache)`** — Factory. Returns `MassiveDataSource` if `MASSIVE_API_KEY` is set, otherwise `SimulatorDataSource`.
-
-### SSE Streaming
-
-```python
-from app.market import create_stream_router
-
-router = create_stream_router(price_cache)  # Returns FastAPI APIRouter
-# Endpoint: GET /api/stream/prices (text/event-stream)
-```
-
-### Seed Data
-
-Default tickers: AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX. Seed prices and per-ticker volatility/drift params are in `app/market/seed_prices.py`.
+- **`app/db/`** — `connection.py` (SQLite connection + path resolution), `schema.py` (`SCHEMA_SQL`, `create_schema`), `init_db.py` (`reset_and_seed` — wipes and rebuilds the whole league on every app startup; see `planning/PLAN.md` section 7 for why there's no cross-restart persistence)
+- **`app/league/`** — pure domain logic, no FastAPI dependency: `models.py`, `constants.py` (squad quotas, formations, bot roster), `seed_players.py` (curated player pool), `draft.py` (bot drafting heuristics), `fixtures.py` (round-robin schedule), `lineup.py` (starting-lineup computation), `transfers.py`/`squad_management.py` (sign/release/formation/captain/rotate), `simulation.py` (match-event generation), `points.py` (season points / recent form), `standings.py`, `bot_manager.py`, `round_lifecycle.py` (the round state machine)
+- **`app/llm/`** — `schema.py` (structured output types), `context.py` (squad-context builder for prompts), `client.py` (LiteLLM call + mock mode)
+- **`app/live/`** — `event_bus.py` (in-process pub/sub for the live round SSE stream)
+- **`app/main.py`** — every `/api/*` route; see `planning/PLAN.md` section 8 for the full endpoint list
 
 ## Running Tests
 
@@ -52,8 +23,10 @@ uv run --extra dev pytest --cov=app       # With coverage
 uv run --extra dev ruff check app/ tests/ # Lint
 ```
 
-## Demo
+## Manual Smoke Test
 
 ```bash
-uv run market_data_demo.py   # Live terminal dashboard with simulated prices
+FINALLY_DB_PATH=/tmp/fantasypl_manual.db uv run uvicorn app.main:app --port 8001
 ```
+
+Then `curl http://127.0.0.1:8001/api/health`, `/api/round`, `/api/squad?manager_id=default`.
