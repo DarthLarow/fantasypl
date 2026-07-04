@@ -88,37 +88,40 @@ def reset_and_seed(conn: sqlite3.Connection, rng: random.Random | None = None) -
     persistence for gameplay state; see planning/PLAN.md section 7)."""
     create_schema(conn)
 
-    for table in TABLES_IN_DELETE_ORDER:
-        conn.execute(f"DELETE FROM {table}")
-    conn.commit()
+    try:
+        for table in TABLES_IN_DELETE_ORDER:
+            conn.execute(f"DELETE FROM {table}")
 
-    rng = rng or random.Random()
+        rng = rng or random.Random()
 
-    _insert_manager(conn, HUMAN_MANAGER_ID, "You", is_bot=False)
-    bot_ids: dict[str, str] = {}
-    for bot in BOT_MANAGERS:
-        bot_id = str(uuid.uuid4())
-        bot_ids[bot["persona"]] = bot_id
-        _insert_manager(conn, bot_id, bot["name"], is_bot=True)
+        _insert_manager(conn, HUMAN_MANAGER_ID, "You", is_bot=False)
+        bot_ids: dict[str, str] = {}
+        for bot in BOT_MANAGERS:
+            bot_id = str(uuid.uuid4())
+            bot_ids[bot["persona"]] = bot_id
+            _insert_manager(conn, bot_id, bot["name"], is_bot=True)
 
-    pool = build_player_pool()
-    _insert_players(conn, pool)
+        pool = build_player_pool()
+        _insert_players(conn, pool)
 
-    clubs = sorted({p.club for p in pool})
-    _insert_fixtures(conn, clubs, rng)
+        clubs = sorted({p.club for p in pool})
+        _insert_fixtures(conn, clubs, rng)
 
-    # The pool is not exclusively owned (see planning/PLAN.md section 6) — every
-    # manager drafts independently from the same full pool, so squads may overlap.
-    for bot in BOT_MANAGERS:
-        squad = draft_squad(pool, STARTING_BUDGET, RANK_KEYS[bot["persona"]], TOP_N, rng)
-        _persist_squad(conn, bot_ids[bot["persona"]], squad)
+        # The pool is not exclusively owned (see planning/PLAN.md section 6) — every
+        # manager drafts independently from the same full pool, so squads may overlap.
+        for bot in BOT_MANAGERS:
+            squad = draft_squad(pool, STARTING_BUDGET, RANK_KEYS[bot["persona"]], TOP_N, rng)
+            _persist_squad(conn, bot_ids[bot["persona"]], squad)
 
-    human_squad = draft_squad(pool, STARTING_BUDGET, RANK_KEYS["henry"], TOP_N, rng)
-    _persist_squad(conn, HUMAN_MANAGER_ID, human_squad)
+        human_squad = draft_squad(pool, STARTING_BUDGET, RANK_KEYS["henry"], TOP_N, rng)
+        _persist_squad(conn, HUMAN_MANAGER_ID, human_squad)
 
-    conn.execute(
-        "INSERT INTO rounds (id, round_index, phase, started_at) VALUES (?, 1, 'planning', ?)",
-        (str(uuid.uuid4()), _now()),
-    )
+        conn.execute(
+            "INSERT INTO rounds (id, round_index, phase, started_at) VALUES (?, 1, 'planning', ?)",
+            (str(uuid.uuid4()), _now()),
+        )
+    except Exception:
+        conn.rollback()
+        raise
 
     conn.commit()
