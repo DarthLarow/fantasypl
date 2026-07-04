@@ -1,0 +1,414 @@
+<!-- @dsCard group="Header" -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FantasyPL — Header &amp; Season Control</title>
+
+  <!-- Web fonts for the preview. Downstream apps load their own; tokens.css
+       carries robust fallbacks so the system degrades gracefully offline. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Saira+Expanded:wght@500;600;700;800&family=Hanken+Grotesk:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- The single source of truth. -->
+  <link rel="stylesheet" href="./tokens.css" />
+
+  <style>
+    /* ---- Preview-page-only presentation. Every value below is a token. ---- */
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg-base);
+      color: var(--text-secondary);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      line-height: var(--leading-normal);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      font-weight: var(--weight-medium);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    /* =====================  PREVIEW TOOLBAR (not part of the component)  ===================== */
+    .preview-toolbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: var(--space-5) var(--space-6);
+    }
+    .preview-toolbar-inner {
+      max-width: var(--content-max);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: var(--space-5);
+      flex-wrap: wrap;
+    }
+    .preview-toolbar-btns { display: flex; gap: var(--space-3); }
+    .preview-toolbar-note {
+      margin: 0;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      flex-basis: 100%;
+    }
+
+    /* ---- Buttons (same conventions as style-guide.html) ---- */
+    .btn {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--weight-semibold);
+      border-radius: var(--radius-md);
+      padding: var(--space-3) var(--space-5);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background var(--dur-fast) var(--ease-standard),
+                  border-color var(--dur-fast) var(--ease-standard),
+                  transform var(--dur-fast) var(--ease-out),
+                  box-shadow var(--dur-fast) var(--ease-standard);
+      display: inline-flex; align-items: center; gap: var(--space-2);
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn-primary { background: var(--accent); color: var(--text-on-accent); box-shadow: var(--shadow-accent); }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: transparent; color: var(--brand); border-color: var(--border-strong); }
+    .btn-secondary:hover { background: var(--brand-tint); border-color: var(--brand-tint-2); }
+    .btn-danger { background: transparent; color: var(--negative); border-color: var(--negative-tint); }
+    .btn-danger:hover { background: var(--negative-tint); }
+    .btn-secondary.is-active {
+      background: var(--brand-tint);
+      border-color: var(--brand-tint-2);
+      color: var(--brand);
+      box-shadow: inset 0 0 0 1px var(--brand-tint-2);
+    }
+
+    /* =====================  THE COMPONENT: header + season control  ===================== */
+    .preview-stage { padding: var(--space-10) var(--space-6); }
+    .preview-stage-inner { max-width: var(--content-max); margin: 0 auto; }
+
+    .app-header {
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      box-shadow: var(--shadow-lg);
+      border: 1px solid var(--border);
+    }
+
+    /* ---- Top bar: brand identity + live stats ---- */
+    .header-topbar {
+      position: relative;
+      overflow: hidden;
+      color: var(--text-inverse);
+      background:
+        radial-gradient(120% 160% at 85% -20%, rgba(233,0,82,0.5) 0%, rgba(233,0,82,0) 55%),
+        linear-gradient(135deg, var(--brand-deep) 0%, var(--brand) 58%, var(--brand-glow) 100%);
+    }
+    .header-topbar::before {
+      content: "";
+      position: absolute; inset: 0;
+      background-image: repeating-linear-gradient(
+        105deg,
+        var(--overlay-white-06) 0 42px,
+        transparent 42px 84px);
+      pointer-events: none;
+    }
+    .header-topbar-inner {
+      position: relative;
+      padding: var(--space-4) var(--space-6);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-6);
+      flex-wrap: wrap;
+    }
+
+    .brand-block { display: flex; align-items: baseline; gap: var(--space-3); }
+    .wordmark-sm {
+      font-family: var(--font-display);
+      font-weight: var(--weight-black);
+      font-size: var(--text-xl);
+      letter-spacing: var(--tracking-tight);
+      line-height: var(--leading-none);
+      color: var(--text-inverse);
+      text-transform: uppercase;
+    }
+    .wordmark-sm span { color: var(--accent); }
+    .brand-tagline {
+      font-size: var(--text-2xs);
+      color: var(--overlay-white-55);
+      font-weight: var(--weight-medium);
+      letter-spacing: var(--tracking-wide);
+      text-transform: uppercase;
+      display: none;
+    }
+    @media (min-width: 860px) {
+      .brand-tagline { display: inline; }
+    }
+
+    .header-stats {
+      display: flex;
+      align-items: center;
+      gap: var(--space-6);
+      flex-wrap: wrap;
+    }
+
+    /* Connection status — three states shown as a legend so all are inspectable;
+       the "current" state (reflecting the live SSE stream) is emphasised, the
+       other two recede. In the running app only the current state is truthy. */
+    .conn-legend { display: flex; align-items: center; gap: var(--space-4); }
+    .conn-state {
+      display: inline-flex; align-items: center; gap: var(--space-2);
+      font-size: var(--text-2xs);
+      font-weight: var(--weight-medium);
+      color: var(--overlay-white-55);
+      letter-spacing: var(--tracking-wide);
+      text-transform: uppercase;
+    }
+    .conn-state .dot { width: 7px; height: 7px; border-radius: var(--radius-pill); display: inline-block; }
+    .conn-connected .dot    { background: var(--positive-strong); }
+    .conn-reconnecting .dot { background: var(--caution-bright); }
+    .conn-disconnected .dot { background: var(--negative); }
+    .conn-state.is-current {
+      color: var(--text-inverse);
+      font-weight: var(--weight-semibold);
+      background: var(--overlay-white-08);
+      border: 1px solid var(--overlay-white-16);
+      padding: var(--space-1) var(--space-3);
+      border-radius: var(--radius-pill);
+    }
+    .conn-state.is-current .dot {
+      box-shadow: 0 0 0 0 rgba(6,193,103,0.6);
+      animation: pulse-dot 1.6s var(--ease-standard) infinite;
+    }
+    @keyframes pulse-dot {
+      0%   { box-shadow: 0 0 0 0 rgba(6,193,103,0.55); }
+      70%  { box-shadow: 0 0 0 6px rgba(6,193,103,0); }
+      100% { box-shadow: 0 0 0 0 rgba(6,193,103,0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .conn-state.is-current .dot { animation: none; }
+    }
+
+    .stat-block { display: flex; flex-direction: column; gap: 2px; min-width: 84px; }
+    .stat-block .lbl {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      text-transform: uppercase;
+      letter-spacing: var(--tracking-wider);
+      color: var(--overlay-white-55);
+    }
+    .stat-block .val {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-lg);
+      line-height: var(--leading-tight);
+      color: var(--text-inverse);
+      font-feature-settings: var(--num-features);
+    }
+    .stat-block .val .of { font-size: var(--text-xs); font-weight: var(--weight-medium); color: var(--overlay-white-55); }
+
+    /* ---- Stage bar: stepper + contextual action ---- */
+    .header-stagebar {
+      background: var(--surface);
+      border-top: 1px solid var(--overlay-white-16);
+    }
+    .header-stagebar-inner {
+      padding: var(--space-4) var(--space-6);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-6);
+      flex-wrap: wrap;
+    }
+
+    .stage-left { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+
+    .round-label { color: var(--text-muted); }
+    .round-label-complete { display: none; color: var(--positive); }
+
+    .season-complete-pill {
+      display: none;
+      align-items: center; gap: var(--space-2);
+      font-size: var(--text-xs); font-weight: var(--weight-semibold);
+      padding: var(--space-1) var(--space-3);
+      border-radius: var(--radius-pill);
+      background: var(--positive-tint); color: var(--positive);
+      letter-spacing: var(--tracking-wide);
+      text-transform: uppercase;
+    }
+
+    .stepper { display: flex; align-items: center; }
+    .step {
+      display: flex; align-items: center; gap: var(--space-2);
+      padding: var(--space-2) var(--space-4);
+      border-radius: var(--radius-pill);
+      font-size: var(--text-sm);
+      font-weight: var(--weight-semibold);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .step .idx {
+      width: 22px; height: 22px; border-radius: var(--radius-pill);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono); font-size: var(--text-2xs);
+      background: var(--bg-subtle); color: var(--text-muted);
+      flex: none;
+    }
+    .step-connector { width: 28px; height: 2px; background: var(--border-strong); margin: 0 var(--space-1); flex: none; }
+
+    /* Planning: complete by the time we reach Live Round (mid-season default). */
+    .step-planning { color: var(--text-secondary); }
+    .step-planning .idx { background: var(--positive-tint); color: var(--positive); }
+    .step-connector-1 { background: var(--positive); }
+
+    /* Live Round: the current stage — visibly distinct via accent fill. */
+    .step-live { color: var(--accent-strong); background: var(--accent-tint); }
+    .step-live .idx { background: var(--accent); color: var(--text-on-accent); }
+
+    /* Results: not yet reached. */
+    .step-results { color: var(--text-muted); }
+    .step-results .idx { background: var(--bg-subtle); color: var(--text-muted); }
+
+    .stage-actions .btn { display: none; }
+    .stage-actions .action-live { display: inline-flex; }
+
+    /* =====================  SEASON-COMPLETE STATE  ===================== */
+    .app-header.is-season-complete .step-planning,
+    .app-header.is-season-complete .step-live,
+    .app-header.is-season-complete .step-results {
+      color: var(--text-secondary);
+      background: transparent;
+    }
+    .app-header.is-season-complete .step-planning .idx,
+    .app-header.is-season-complete .step-live .idx,
+    .app-header.is-season-complete .step-results .idx {
+      background: var(--positive-tint);
+      color: var(--positive);
+      font-size: 0;
+    }
+    .app-header.is-season-complete .step-planning .idx::before,
+    .app-header.is-season-complete .step-live .idx::before,
+    .app-header.is-season-complete .step-results .idx::before {
+      content: "\2713";
+      font-size: var(--text-2xs);
+    }
+    .app-header.is-season-complete .step-connector { background: var(--positive); }
+
+    .app-header.is-season-complete .round-label-active { display: none; }
+    .app-header.is-season-complete .round-label-complete { display: inline; }
+    .app-header.is-season-complete .season-complete-pill { display: inline-flex; }
+
+    .app-header.is-season-complete .stage-actions .action-live { display: none; }
+    .app-header.is-season-complete .stage-actions .action-reset { display: inline-flex; }
+
+    @media (max-width: 720px) {
+      .header-topbar-inner, .header-stagebar-inner { padding: var(--space-4); }
+      .header-stats { gap: var(--space-4); }
+      .stepper { gap: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ============================ PREVIEW TOOLBAR (design-review furniture, not the component) ============================ -->
+  <div class="preview-toolbar">
+    <div class="preview-toolbar-inner">
+      <span class="eyebrow">Preview state</span>
+      <div class="preview-toolbar-btns">
+        <button class="btn btn-secondary is-active" id="btn-state-live" data-demo-state="live">Mid-season (Live Round)</button>
+        <button class="btn btn-secondary" id="btn-state-complete" data-demo-state="complete">Season complete</button>
+      </div>
+      <p class="preview-toolbar-note">These two buttons and this note are review furniture only — they toggle an <code>is-season-complete</code> class on the component below. The header itself ships with no JS dependency; the real app renders whichever single state <code>GET /api/round</code> reports.</p>
+    </div>
+  </div>
+
+  <!-- ============================ THE COMPONENT ============================ -->
+  <div class="preview-stage">
+    <div class="preview-stage-inner">
+      <div class="app-header" id="header-demo">
+
+        <!-- Top bar: identity + live header stats -->
+        <div class="header-topbar">
+          <div class="header-topbar-inner">
+            <div class="brand-block">
+              <span class="wordmark-sm">Fantasy<span>PL</span></span>
+              <span class="brand-tagline">AI Fantasy Manager</span>
+            </div>
+
+            <div class="header-stats">
+              <div class="conn-legend" aria-label="Connection status (reflects the round-event SSE stream)">
+                <span class="conn-state conn-connected is-current"><span class="dot"></span>Connected</span>
+                <span class="conn-state conn-reconnecting"><span class="dot"></span>Reconnecting</span>
+                <span class="conn-state conn-disconnected"><span class="dot"></span>Disconnected</span>
+              </div>
+
+              <div class="stat-block">
+                <span class="lbl">Budget remaining</span>
+                <span class="val">$1,340</span>
+              </div>
+
+              <div class="stat-block">
+                <span class="lbl">League rank</span>
+                <span class="val">2nd <span class="of">of 4</span></span>
+              </div>
+
+              <div class="stat-block">
+                <span class="lbl">Total points</span>
+                <span class="val">342</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stage bar: stepper + single contextual action -->
+        <div class="header-stagebar">
+          <div class="header-stagebar-inner">
+            <div class="stage-left">
+              <span class="eyebrow round-label round-label-active">Round 4 of 5</span>
+              <span class="eyebrow round-label round-label-complete">Round 5 of 5</span>
+              <span class="season-complete-pill">Season Complete</span>
+
+              <div class="stepper" aria-label="Round stage">
+                <div class="step step-planning"><span class="idx">✓</span>Planning</div>
+                <div class="step-connector step-connector-1"></div>
+                <div class="step step-live"><span class="idx">2</span>Live Round</div>
+                <div class="step-connector step-connector-2"></div>
+                <div class="step step-results"><span class="idx">3</span>Results</div>
+              </div>
+            </div>
+
+            <div class="stage-actions">
+              <button class="btn btn-primary action-live">Calculate Results</button>
+              <button class="btn btn-danger action-reset">Reset Season</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Preview-only: switches which of the two states is shown. No dependency
+    // for the shipped component — a real app just renders the state matching
+    // GET /api/round's phase / season_complete.
+    (function () {
+      var mount = document.getElementById('header-demo');
+      var buttons = document.querySelectorAll('[data-demo-state]');
+      buttons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var wantsComplete = btn.getAttribute('data-demo-state') === 'complete';
+          mount.classList.toggle('is-season-complete', wantsComplete);
+          buttons.forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
