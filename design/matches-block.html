@@ -1,0 +1,1156 @@
+<!-- @dsCard group="Matches" -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FantasyPL — Live Matches Block</title>
+
+  <!-- Web fonts for the preview. Downstream apps load their own; tokens.css
+       carries robust fallbacks so the system degrades gracefully offline. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Saira+Expanded:wght@500;600;700;800&family=Hanken+Grotesk:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- The single source of truth. -->
+  <link rel="stylesheet" href="./tokens.css" />
+
+  <style>
+    /* ---- Preview-page-only presentation. Every value below is a token. ---- */
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg-base);
+      color: var(--text-secondary);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      line-height: var(--leading-normal);
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, h4 { margin: 0; color: var(--text-primary); line-height: var(--leading-tight); }
+
+    /* Reused structural devices — match the style-guide / team-block files. */
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      font-weight: var(--weight-medium);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    /* ==========  PREVIEW TOOLBAR (review furniture, not the component)  ========== */
+    .preview-toolbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: var(--space-5) var(--space-6);
+    }
+    .preview-toolbar-inner {
+      max-width: var(--content-max);
+      margin: 0 auto;
+      display: flex;
+      align-items: flex-end;
+      gap: var(--space-6);
+      flex-wrap: wrap;
+    }
+    .toolbar-group { display: flex; flex-direction: column; gap: var(--space-2); }
+    .toolbar-divider {
+      width: 1px; align-self: stretch;
+      background: var(--border-strong);
+      min-height: 40px;
+    }
+    .preview-toolbar-btns { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+    .preview-toolbar-note {
+      margin: 0;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      flex-basis: 100%;
+    }
+
+    /* ---- Buttons (same conventions as style-guide.html) ---- */
+    .btn {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--weight-semibold);
+      border-radius: var(--radius-md);
+      padding: var(--space-3) var(--space-5);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background var(--dur-fast) var(--ease-standard),
+                  border-color var(--dur-fast) var(--ease-standard),
+                  transform var(--dur-fast) var(--ease-out),
+                  box-shadow var(--dur-fast) var(--ease-standard),
+                  color var(--dur-fast) var(--ease-standard);
+      display: inline-flex; align-items: center; gap: var(--space-2);
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn-primary { background: var(--accent); color: var(--text-on-accent); box-shadow: var(--shadow-accent); }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: transparent; color: var(--brand); border-color: var(--border-strong); }
+    .btn-secondary:hover { background: var(--brand-tint); border-color: var(--brand-tint-2); }
+    .btn-secondary.is-active {
+      background: var(--brand-tint);
+      border-color: var(--brand-tint-2);
+      color: var(--brand);
+      box-shadow: inset 0 0 0 1px var(--brand-tint-2);
+    }
+    .btn-ghost { background: transparent; color: var(--brand-soft); }
+    .btn-ghost:hover { background: var(--bg-subtle); }
+    .btn[disabled] { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+    /* ==========  THE COMPONENT — live matches block  ========== */
+    .preview-stage { padding: var(--space-10) var(--space-6); }
+    .preview-stage-inner { max-width: var(--content-max); margin: 0 auto; }
+
+    .matches-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    /* ---- Head: round + status + connection ---- */
+    .matches-head {
+      padding: var(--space-5) var(--space-6);
+      display: flex;
+      align-items: center;
+      gap: var(--space-6);
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+    .matches-title-block { display: flex; flex-direction: column; gap: var(--space-1); }
+    .matches-title-block h2 {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-xl);
+      letter-spacing: var(--tracking-tight);
+      text-transform: uppercase;
+      color: var(--text-primary);
+    }
+    .matches-title-block .sub {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    .matches-meta {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: var(--space-4);
+      flex-wrap: wrap;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    .matches-meta .live-pill {
+      display: inline-flex; align-items: center; gap: var(--space-2);
+      padding: var(--space-1) var(--space-3);
+      border-radius: var(--radius-pill);
+      background: var(--positive-tint);
+      color: var(--positive);
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      font-weight: var(--weight-semibold);
+    }
+    .matches-meta .live-pill .dot {
+      width: 7px; height: 7px; border-radius: var(--radius-pill);
+      background: var(--positive-strong);
+      box-shadow: 0 0 0 0 rgba(6,193,103,0.55);
+      animation: pulse-dot 1.6s var(--ease-standard) infinite;
+    }
+    @keyframes pulse-dot {
+      0%   { box-shadow: 0 0 0 0 rgba(6,193,103,0.55); }
+      70%  { box-shadow: 0 0 0 6px rgba(6,193,103,0); }
+      100% { box-shadow: 0 0 0 0 rgba(6,193,103,0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .matches-meta .live-pill .dot { animation: none; }
+    }
+
+    /* Status pill — round-state (planning / live / full-time) sits next to the live pill. */
+    .status-pill {
+      display: inline-flex; align-items: center; gap: var(--space-2);
+      padding: var(--space-1) var(--space-3);
+      border-radius: var(--radius-pill);
+      background: var(--bg-subtle);
+      color: var(--brand);
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      font-weight: var(--weight-semibold);
+    }
+
+    /* ---- Two-column body: 3 match cards on the left, event feed on the right ---- */
+    .matches-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+      gap: 0;
+    }
+    @media (max-width: 980px) {
+      .matches-body { grid-template-columns: 1fr; }
+    }
+
+    /* ---- Match cards ---- */
+    .matches-grid {
+      padding: var(--space-6);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: var(--space-5);
+      border-right: 1px solid var(--border-muted);
+    }
+    @media (max-width: 980px) {
+      .matches-grid { border-right: 0; border-bottom: 1px solid var(--border-muted); }
+    }
+
+    /* ---- A single match card — pitch-stripe background, big scoreline ---- */
+    .match-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      transition: box-shadow var(--flash-duration) var(--ease-flash),
+                  border-color var(--dur-fast) var(--ease-standard),
+                  background var(--flash-duration) var(--ease-flash);
+    }
+    .match-card .match-top {
+      /* Faint mowing stripes so a match card reads as "this is happening on a pitch" */
+      background-image:
+        repeating-linear-gradient(180deg,
+          var(--pitch-turf-a) 0 14px,
+          var(--pitch-turf-b) 14px 28px);
+      padding: var(--space-4) var(--space-4) var(--space-3);
+      border-bottom: 1px solid var(--pitch-edge);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+    .match-top .venue {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      color: var(--brand-deep);
+      opacity: 0.7;
+    }
+    .match-top .clock {
+      display: inline-flex; align-items: center; gap: var(--space-2);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--positive);
+      letter-spacing: var(--tracking-wide);
+      font-weight: var(--weight-semibold);
+    }
+    .match-top .clock .live-dot {
+      width: 7px; height: 7px; border-radius: var(--radius-pill);
+      background: var(--positive-strong);
+      box-shadow: 0 0 0 0 rgba(6,193,103,0.55);
+      animation: pulse-dot 1.6s var(--ease-standard) infinite;
+    }
+    .match-top .clock.is-fulltime {
+      color: var(--text-muted);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+    }
+    .match-top .clock.is-fulltime .live-dot { display: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .match-top .clock .live-dot { animation: none; }
+    }
+
+    /* The scoreline — broadcast-style two-row display. */
+    .match-score {
+      padding: var(--space-5) var(--space-4) var(--space-4);
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: var(--space-3);
+    }
+    .match-score .side {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      min-width: 0;
+    }
+    .match-score .side.home { flex-direction: row; }
+    .match-score .side.away { flex-direction: row-reverse; text-align: right; }
+    .match-score .crest {
+      width: 36px; height: 36px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--font-display);
+      font-weight: var(--weight-black);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wide);
+      color: var(--brand);
+      flex: none;
+    }
+    .match-score .side .who {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+    .match-score .side.home .who { align-items: flex-start; }
+    .match-score .side.away .who { align-items: flex-end; }
+    .match-score .side .nm {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-base);
+      letter-spacing: var(--tracking-tight);
+      text-transform: uppercase;
+      color: var(--text-primary);
+      line-height: var(--leading-tight);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .match-score .side .cl {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wide);
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .match-score .score {
+      font-family: var(--font-display);
+      font-weight: var(--weight-black);
+      font-size: var(--text-4xl);
+      line-height: var(--leading-none);
+      letter-spacing: var(--tracking-tighter);
+      font-feature-settings: var(--num-features);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      padding: 0 var(--space-2);
+    }
+    .match-score .score .num {
+      min-width: 1.4ch;
+      text-align: center;
+      transition: color var(--flash-duration) var(--ease-flash);
+    }
+    .match-score .score .num.bump { color: var(--positive); }
+    .match-score .score .dash {
+      color: var(--text-muted);
+      font-size: var(--text-2xl);
+    }
+
+    /* Scorers strip — "who scored?" beneath the scoreline */
+    .match-scorers {
+      padding: 0 var(--space-4) var(--space-4);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
+    }
+    .match-scorers .scorers-row {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+    .match-scorers .scorers-row.away { justify-content: space-between; flex-direction: row-reverse; }
+    .match-scorers .scorers-row .list {
+      font-family: var(--font-body);
+      font-weight: var(--weight-medium);
+      color: var(--text-primary);
+    }
+    .match-scorers .scorers-row.away .list { text-align: right; }
+    .match-scorers .scorers-row .placeholder {
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    /* Card icons row (yellow/red cards) */
+    .match-cards {
+      padding: 0 var(--space-4) var(--space-4);
+      display: flex;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .match-cards .side-row {
+      flex: 1;
+      display: flex;
+      gap: var(--space-1);
+      align-items: center;
+    }
+    .match-cards .side-row.away { justify-content: flex-end; }
+    .match-cards .side-row.empty { visibility: hidden; }
+    .match-cards .side-row .lbl {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-right: var(--space-2);
+    }
+    /* Card chip — same idiom as the style-guide literal yellow/red cards. */
+    .card-chip { width: 12px; height: 16px; border-radius: 2px; display: inline-block; box-shadow: var(--shadow-sm); }
+    .card-yellow { background: var(--caution-bright); }
+    .card-red    { background: var(--negative); }
+
+    /* ---- The signature flash on a card ---- */
+    /* Goal flash: pitch-green glow + brief tinted body — same idiom as the
+       player-card flash in style-guide / team-block / market-block. */
+    .match-card.flash-goal {
+      box-shadow: 0 0 0 3px var(--positive-strong), var(--shadow-lg);
+      border-color: var(--positive-strong);
+      background: var(--positive-tint);
+    }
+    .match-card.flash-goal .match-score .score .num.bump { color: var(--positive-strong); }
+    /* Card flash: amber/red wash */
+    .match-card.flash-card-yellow {
+      box-shadow: 0 0 0 3px var(--caution-bright), var(--shadow-lg);
+      border-color: var(--caution);
+      background: var(--caution-tint);
+    }
+    .match-card.flash-card-red {
+      box-shadow: 0 0 0 3px var(--negative), var(--shadow-lg);
+      border-color: var(--negative);
+      background: var(--negative-tint);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .match-card { transition: none; }
+    }
+
+    /* ---- Event feed (right column) ---- */
+    .feed-pane {
+      padding: var(--space-6);
+      background: var(--surface-alt);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+      min-width: 0;
+    }
+    .feed-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-3);
+    }
+    .feed-head .title {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .feed-head .count {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-sm);
+      color: var(--brand);
+      letter-spacing: var(--tracking-tight);
+    }
+    .feed-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      max-height: 420px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+    .feed-list::-webkit-scrollbar { width: 6px; }
+    .feed-list::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: var(--radius-pill); }
+
+    .feed-item {
+      display: grid;
+      grid-template-columns: 44px 1fr auto;
+      align-items: center;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-3);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      transition: background var(--flash-duration) var(--ease-flash),
+                  border-color var(--dur-fast) var(--ease-standard),
+                  transform var(--dur-fast) var(--ease-out);
+      animation: feed-in var(--dur-normal) var(--ease-out);
+    }
+    @keyframes feed-in {
+      0%   { opacity: 0; transform: translateY(-4px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .feed-item { animation: none; }
+    }
+
+    .feed-item .minute {
+      font-family: var(--font-mono);
+      font-weight: var(--weight-semibold);
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      letter-spacing: var(--tracking-wide);
+      text-align: center;
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      padding: 2px var(--space-2);
+    }
+    .feed-item .who {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .feed-item .who .nm {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-sm);
+      letter-spacing: var(--tracking-tight);
+      text-transform: uppercase;
+      color: var(--text-primary);
+      line-height: var(--leading-tight);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .feed-item .who .meta {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      font-family: var(--font-body);
+    }
+    .feed-item .glyph {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 32px;
+      padding: 2px var(--space-2);
+      border-radius: var(--radius-pill);
+      font-family: var(--font-mono);
+      font-weight: var(--weight-semibold);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wide);
+      text-transform: uppercase;
+    }
+    /* Goal: positive green pill */
+    .feed-item.event-goal .glyph {
+      background: var(--positive-tint);
+      color: var(--positive);
+    }
+    .feed-item.event-goal .minute {
+      background: var(--positive-tint);
+      color: var(--positive);
+    }
+    /* Yellow card: amber pill */
+    .feed-item.event-yellow .glyph {
+      background: var(--caution-tint);
+      color: var(--caution);
+    }
+    .feed-item.event-yellow .minute {
+      background: var(--caution-tint);
+      color: var(--caution);
+    }
+    /* Red card: red pill */
+    .feed-item.event-red .glyph {
+      background: var(--negative-tint);
+      color: var(--negative);
+    }
+    .feed-item.event-red .minute {
+      background: var(--negative-tint);
+      color: var(--negative);
+    }
+    /* Assist: subtle brand-tint */
+    .feed-item.event-assist .glyph {
+      background: var(--brand-tint);
+      color: var(--brand);
+    }
+    .feed-item.event-assist .minute {
+      background: var(--brand-tint);
+      color: var(--brand);
+    }
+
+    .feed-empty {
+      padding: var(--space-8) var(--space-3);
+      text-align: center;
+      color: var(--text-muted);
+      font-size: var(--text-xs);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+    }
+    .feed-empty .em-title {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-sm);
+      letter-spacing: var(--tracking-tight);
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin-bottom: var(--space-1);
+    }
+
+    /* ---- Foot ---- */
+    .matches-foot {
+      padding: var(--space-4) var(--space-6);
+      border-top: 1px solid var(--border-muted);
+      background: var(--surface-alt);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      flex-wrap: wrap;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    .matches-foot .foot-stat strong {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      color: var(--text-primary);
+      letter-spacing: var(--tracking-tight);
+    }
+
+    /* ====== Standalone "moment" panel (preview-only) ====== */
+    .moment-panel {
+      margin-top: var(--space-6);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+    .moment-head {
+      padding: var(--space-4) var(--space-6);
+      border-bottom: 1px solid var(--border-muted);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-4); flex-wrap: wrap;
+      background: var(--surface-alt);
+    }
+    .moment-head .lbl {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .moment-head .desc {
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
+      max-width: 56ch;
+    }
+    .moment-body {
+      padding: var(--space-5) var(--space-6);
+      display: flex;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .moment-body .btn-row { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+    .moment-body .meta {
+      margin-left: auto;
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .moment-body .meta strong {
+      color: var(--text-primary);
+      font-weight: var(--weight-semibold);
+    }
+
+    /* Demo helpers — preview-only freeze-frame state. */
+    .demo-before { display: inline; }
+    .demo-after  { display: none; }
+    .matches-block[data-demo="after"] .demo-before { display: none; }
+    .matches-block[data-demo="after"] .demo-after  { display: inline; }
+
+    /* Empty feed list — when nothing has happened yet. */
+    .feed-list.is-empty { display: none; }
+    .matches-block[data-feed="empty"] .feed-empty { display: block; }
+    .matches-block[data-feed="empty"] .feed-list { display: none; }
+    .feed-empty { display: none; }
+
+    footer { padding: var(--space-8) 0; text-align: center; }
+    footer .eyebrow { display: block; }
+
+    @media (max-width: 720px) {
+      .matches-head { flex-direction: column; align-items: flex-start; }
+      .matches-meta { margin-left: 0; }
+      .match-score .score { font-size: var(--text-3xl); }
+      .feed-pane { padding: var(--space-5); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ============================ PREVIEW TOOLBAR ============================ -->
+  <div class="preview-toolbar">
+    <div class="preview-toolbar-inner">
+      <div class="toolbar-group">
+        <span class="eyebrow">Demo state</span>
+        <div class="preview-toolbar-btns" id="stateButtons">
+          <button class="btn btn-secondary is-active" data-demo-state="normal">Normal</button>
+          <button class="btn btn-secondary" data-demo-state="after">After kick-off</button>
+        </div>
+      </div>
+      <p class="preview-toolbar-note">
+        Three match cards for the current round's fixtures, with live scores that build up as goal events arrive over a 30-second playback (see <code>PLAN.md</code> section 6). The event feed on the right logs every event — goals, assists and cards — newest first, with each player's minute and a coloured glyph for the event type. The "Simulate next event" button drives the signature <code>flash-goal</code> moment on the affected card and prepends the event to the feed.
+      </p>
+    </div>
+  </div>
+
+  <!-- ============================ THE COMPONENT ============================ -->
+  <div class="preview-stage">
+    <div class="preview-stage-inner">
+
+      <div class="matches-block" id="matchesBlock" data-feed="empty">
+
+        <!-- -------- Head row -------- -->
+        <div class="matches-head">
+          <div class="matches-title-block">
+            <span class="eyebrow">Round 4 of 5 · Matchday</span>
+            <h2>Live matches</h2>
+            <span class="sub">Three fixtures · 6-club pool · scores update as events arrive</span>
+          </div>
+
+          <div class="matches-meta">
+            <span class="status-pill">Live round</span>
+            <span class="live-pill"><span class="dot"></span> SSE connected</span>
+          </div>
+        </div>
+
+        <!-- -------- Body: cards + feed -------- -->
+        <div class="matches-body">
+
+          <!-- ----- 3 match cards ----- -->
+          <div class="matches-grid">
+
+            <!-- Match 1: ARS vs MCI -->
+            <article class="match-card" id="match-1" data-match="1" data-club-home="ARS" data-club-away="MCI">
+              <div class="match-top">
+                <span class="venue">Emirates</span>
+                <span class="clock"><span class="live-dot"></span> <span data-clock>0'</span></span>
+              </div>
+              <div class="match-score">
+                <div class="side home">
+                  <span class="crest">ARS</span>
+                  <span class="who"><span class="nm">Arsenal</span><span class="cl">Home</span></span>
+                </div>
+                <div class="score">
+                  <span class="num" data-score-home>0</span>
+                  <span class="dash">–</span>
+                  <span class="num" data-score-away>0</span>
+                </div>
+                <div class="side away">
+                  <span class="crest">MCI</span>
+                  <span class="who"><span class="nm">Man City</span><span class="cl">Away</span></span>
+                </div>
+              </div>
+              <div class="match-scorers">
+                <div class="scorers-row">
+                  <span class="list" data-scorers-home><span class="placeholder">No scorers yet</span></span>
+                </div>
+                <div class="scorers-row away">
+                  <span class="list" data-scorers-away><span class="placeholder">No scorers yet</span></span>
+                </div>
+              </div>
+              <div class="match-cards">
+                <div class="side-row" data-cards-home></div>
+                <div class="side-row away" data-cards-away></div>
+              </div>
+            </article>
+
+            <!-- Match 2: LIV vs CHE -->
+            <article class="match-card" id="match-2" data-match="2" data-club-home="LIV" data-club-away="CHE">
+              <div class="match-top">
+                <span class="venue">Anfield</span>
+                <span class="clock"><span class="live-dot"></span> <span data-clock>0'</span></span>
+              </div>
+              <div class="match-score">
+                <div class="side home">
+                  <span class="crest">LIV</span>
+                  <span class="who"><span class="nm">Liverpool</span><span class="cl">Home</span></span>
+                </div>
+                <div class="score">
+                  <span class="num" data-score-home>0</span>
+                  <span class="dash">–</span>
+                  <span class="num" data-score-away>0</span>
+                </div>
+                <div class="side away">
+                  <span class="crest">CHE</span>
+                  <span class="who"><span class="nm">Chelsea</span><span class="cl">Away</span></span>
+                </div>
+              </div>
+              <div class="match-scorers">
+                <div class="scorers-row">
+                  <span class="list" data-scorers-home><span class="placeholder">No scorers yet</span></span>
+                </div>
+                <div class="scorers-row away">
+                  <span class="list" data-scorers-away><span class="placeholder">No scorers yet</span></span>
+                </div>
+              </div>
+              <div class="match-cards">
+                <div class="side-row" data-cards-home></div>
+                <div class="side-row away" data-cards-away></div>
+              </div>
+            </article>
+
+            <!-- Match 3: MUN vs TOT -->
+            <article class="match-card" id="match-3" data-match="3" data-club-home="MUN" data-club-away="TOT">
+              <div class="match-top">
+                <span class="venue">Old Trafford</span>
+                <span class="clock"><span class="live-dot"></span> <span data-clock>0'</span></span>
+              </div>
+              <div class="match-score">
+                <div class="side home">
+                  <span class="crest">MUN</span>
+                  <span class="who"><span class="nm">Man United</span><span class="cl">Home</span></span>
+                </div>
+                <div class="score">
+                  <span class="num" data-score-home>0</span>
+                  <span class="dash">–</span>
+                  <span class="num" data-score-away>0</span>
+                </div>
+                <div class="side away">
+                  <span class="crest">TOT</span>
+                  <span class="who"><span class="nm">Tottenham</span><span class="cl">Away</span></span>
+                </div>
+              </div>
+              <div class="match-scorers">
+                <div class="scorers-row">
+                  <span class="list" data-scorers-home><span class="placeholder">No scorers yet</span></span>
+                </div>
+                <div class="scorers-row away">
+                  <span class="list" data-scorers-away><span class="placeholder">No scorers yet</span></span>
+                </div>
+              </div>
+              <div class="match-cards">
+                <div class="side-row" data-cards-home></div>
+                <div class="side-row away" data-cards-away></div>
+              </div>
+            </article>
+
+          </div>
+
+          <!-- ----- Event feed (right column) ----- -->
+          <aside class="feed-pane">
+            <div class="feed-head">
+              <span class="title">Event feed · newest first</span>
+              <span class="count" data-feed-count>0 events</span>
+            </div>
+            <div class="feed-empty">
+              <div class="em-title">Waiting for kick-off</div>
+              <div>Goal, assist and card events will land here as the round plays out.</div>
+            </div>
+            <ul class="feed-list is-empty" id="feedList" aria-live="polite" aria-relevant="additions"></ul>
+          </aside>
+
+        </div>
+
+        <!-- -------- Foot -------- -->
+        <div class="matches-foot">
+          <span class="foot-stat">Showing <strong>3</strong> of <strong>3</strong> round-4 fixtures · 6 clubs</span>
+          <span class="foot-hint">Cards and goals land here in real time · backend paces events over a 30-second playback</span>
+        </div>
+
+      </div>
+
+      <!-- ====== Moment panel — preview-only trigger ====== -->
+      <div class="moment-panel">
+        <div class="moment-head">
+          <span class="lbl">Preview-only</span>
+          <span class="desc">Trigger the next event the SSE stream would deliver. The affected match card flashes (green for goals, amber/red for cards), the score bumps, the scorer strip updates, and a new entry lands at the top of the feed.</span>
+        </div>
+        <div class="moment-body">
+          <div class="btn-row">
+            <button class="btn btn-primary" id="simNext">⚽ Simulate next event</button>
+            <button class="btn btn-secondary" id="simGoal">Goal · Saka (ARS) 24'</button>
+            <button class="btn btn-secondary" id="simCard">🟨 Yellow · Van Dijk (LIV) 38'</button>
+            <button class="btn btn-ghost" id="resetMatch">Reset round</button>
+          </div>
+          <div class="meta">Clock: <strong data-meta-clock>0'</strong> · Playback: <strong data-meta-state>demo · fast</strong></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <footer>
+    <span class="eyebrow">FantasyPL · Live Matches Block · tokens.css is the single source of truth</span>
+  </footer>
+
+  <script>
+    // ==================  Data — a deterministic event queue for the demo  ==================
+    // Per PLAN.md §6 each event has {match_id, club, player, event_type, minute, points}.
+    // The queue runs in order so the demo plays out a believable mini-matchday.
+    (function () {
+      var mount = document.getElementById('matchesBlock');
+
+      var CLUBS = {
+        ARS: 'Arsenal',
+        MCI: 'Man City',
+        LIV: 'Liverpool',
+        CHE: 'Chelsea',
+        MUN: 'Man United',
+        TOT: 'Tottenham'
+      };
+
+      // The full scripted event sequence — drives the demo queue when the user
+      // clicks "Simulate next event". Each event references a real player/club
+      // from the curated pool to feel consistent with team-block / market-block.
+      var QUEUE = [
+        { match: 1, club: 'ARS', clubAway: 'MCI', side: 'home', player: 'Saka',       type: 'goal',    minute: 14 },
+        { match: 1, club: 'ARS', clubAway: 'MCI', side: 'home', player: 'Saka',       type: 'assist',  minute: 14 },
+        { match: 2, club: 'LIV', clubAway: 'CHE', side: 'home', player: 'Salah',      type: 'goal',    minute: 23 },
+        { match: 1, club: 'MCI', clubAway: 'ARS', side: 'away', player: 'Haaland',    type: 'goal',    minute: 31 },
+        { match: 2, club: 'LIV', clubAway: 'CHE', side: 'home', player: 'Van Dijk',   type: 'yellow',  minute: 38 },
+        { match: 3, club: 'MUN', clubAway: 'TOT', side: 'home', player: 'Bruno',      type: 'goal',    minute: 47 },
+        { match: 1, club: 'ARS', clubAway: 'MCI', side: 'home', player: 'Saliba',     type: 'goal',    minute: 58 },
+        { match: 3, club: 'TOT', clubAway: 'MUN', side: 'away', player: 'Solanke',    type: 'goal',    minute: 66 },
+        { match: 2, club: 'CHE', clubAway: 'LIV', side: 'away', player: 'Palmer',     type: 'goal',    minute: 72 },
+        { match: 2, club: 'LIV', clubAway: 'CHE', side: 'home', player: 'Mac Allister', type: 'red',   minute: 81 },
+        { match: 1, club: 'MCI', clubAway: 'ARS', side: 'away', player: 'Foden',      type: 'goal',    minute: 88 }
+      ];
+
+      // ---------- Mutable per-match state ----------
+      function newMatchState() {
+        return {
+          minute: 0,
+          home: 0,
+          away: 0,
+          scorersHome: [],
+          scorersAway: [],
+          cardsHome: [],
+          cardsAway: []
+        };
+      }
+      var matches = {
+        1: newMatchState(),
+        2: newMatchState(),
+        3: newMatchState()
+      };
+
+      // ---------- Rendering helpers ----------
+      function fmtScorers(arr) {
+        if (arr.length === 0) return '<span class="placeholder">No scorers yet</span>';
+        // Append the minute to each scorer — same convention as live broadcast tickers.
+        return arr.map(function (s) {
+          return '<span>' + s.player + ' <span style="color:var(--text-muted);font-family:var(--font-mono);font-size:var(--text-2xs)">' + s.minute + "&prime;</span></span>";
+        }).join(', ');
+      }
+      function fmtCards(arr) {
+        if (arr.length === 0) return '';
+        return arr.map(function (c) {
+          return '<span class="card-chip card-' + c.color + '" title="' + c.player + ' ' + c.minute + "&prime;" + '"></span>';
+        }).join('');
+      }
+      function glyphFor(type) {
+        if (type === 'goal') return '⚽ Goal';
+        if (type === 'assist') return 'Assist';
+        if (type === 'yellow') return '🟨 Card';
+        if (type === 'red') return '🟥 Sent off';
+        return type;
+      }
+      function metaFor(ev) {
+        var who = ev.side === 'home' ? ev.club : ev.clubAway;
+        var opp = ev.side === 'home' ? ev.clubAway : ev.club;
+        var verb =
+          ev.type === 'goal'   ? CLUBS[who] + ' · ' + ev.minute + "&prime; · vs " + CLUBS[opp] :
+          ev.type === 'assist' ? CLUBS[who] + ' · assist · vs ' + CLUBS[opp] :
+          ev.type === 'yellow' ? CLUBS[who] + ' · booked · vs ' + CLUBS[opp] :
+          ev.type === 'red'    ? CLUBS[who] + ' · sent off · vs ' + CLUBS[opp] :
+                                 CLUBS[who] + ' · ' + ev.type;
+        return verb;
+      }
+
+      function renderMatch(matchId) {
+        var card = document.getElementById('match-' + matchId);
+        if (!card) return;
+        var s = matches[matchId];
+
+        // Score
+        var homeEl = card.querySelector('[data-score-home]');
+        var awayEl = card.querySelector('[data-score-away]');
+        if (homeEl) homeEl.textContent = String(s.home);
+        if (awayEl) awayEl.textContent = String(s.away);
+
+        // Clock — pad to 0' before kick-off; clamp to 90' at full-time.
+        var clock = card.querySelector('[data-clock]');
+        var clockWrap = clock ? clock.parentElement : null;
+        if (clock) clock.textContent = Math.min(90, Math.max(0, s.minute)) + "'";
+        if (clockWrap && s.minute >= 90) {
+          clockWrap.classList.add('is-fulltime');
+          if (clock) clock.textContent = 'Full time';
+        } else if (clockWrap) {
+          clockWrap.classList.remove('is-fulltime');
+        }
+
+        // Scorers
+        var sh = card.querySelector('[data-scorers-home]');
+        var sa = card.querySelector('[data-scorers-away]');
+        if (sh) sh.innerHTML = fmtScorers(s.scorersHome);
+        if (sa) sa.innerHTML = fmtScorers(s.scorersAway);
+
+        // Cards
+        var ch = card.querySelector('[data-cards-home]');
+        var ca = card.querySelector('[data-cards-away]');
+        if (ch) {
+          ch.innerHTML = fmtCards(s.cardsHome);
+          ch.classList.toggle('empty', s.cardsHome.length === 0);
+        }
+        if (ca) {
+          ca.innerHTML = fmtCards(s.cardsAway);
+          ca.classList.toggle('empty', s.cardsAway.length === 0);
+        }
+      }
+
+      function renderAll() {
+        [1, 2, 3].forEach(renderMatch);
+      }
+
+      function applyEvent(ev) {
+        var s = matches[ev.match];
+        if (!s) return;
+        // Bump the clock to this event's minute.
+        if (ev.minute > s.minute) s.minute = ev.minute;
+
+        if (ev.type === 'goal') {
+          if (ev.side === 'home') { s.home += 1; s.scorersHome.push({ player: ev.player, minute: ev.minute }); }
+          else                    { s.away += 1; s.scorersAway.push({ player: ev.player, minute: ev.minute }); }
+        } else if (ev.type === 'yellow') {
+          var entry = { player: ev.player, minute: ev.minute, color: 'yellow' };
+          if (ev.side === 'home') s.cardsHome.push(entry); else s.cardsAway.push(entry);
+        } else if (ev.type === 'red') {
+          var entryR = { player: ev.player, minute: ev.minute, color: 'red' };
+          if (ev.side === 'home') s.cardsHome.push(entryR); else s.cardsAway.push(entryR);
+        }
+        // 'assist' events don't change the score or count as a card — they're a log-only beat.
+      }
+
+      // ---------- Flash on the affected match card ----------
+      function flashMatch(matchId, type) {
+        var card = document.getElementById('match-' + matchId);
+        if (!card) return;
+        var cls = 'flash-goal';
+        if (type === 'yellow') cls = 'flash-card-yellow';
+        else if (type === 'red') cls = 'flash-card-red';
+        card.classList.remove('flash-goal', 'flash-card-yellow', 'flash-card-red');
+        // reflow so the animation restarts even on rapid clicks
+        void card.offsetWidth;
+        card.classList.add(cls);
+        setTimeout(function () { card.classList.remove(cls); }, 520);
+
+        // Also briefly bump the affected scoreline digit
+        var s = matches[matchId];
+        var which = (type === 'goal' && s && s.minute) ? (s.home + s.away === (s.home + s.away)) : null;
+        // For a goal, bump the side that just scored.
+        var bumpEl = null;
+        if (type === 'goal') {
+          // Determine side by which score increased this turn
+          var homeEl = card.querySelector('[data-score-home]');
+          var awayEl = card.querySelector('[data-score-away]');
+          bumpEl = (parseInt(homeEl.textContent, 10) > 0 && parseInt(homeEl.textContent, 10) === s.home) ? homeEl : null;
+          if (!bumpEl) bumpEl = awayEl;
+        }
+        if (bumpEl) {
+          bumpEl.classList.add('bump');
+          setTimeout(function () { bumpEl.classList.remove('bump'); }, 520);
+        }
+      }
+
+      // ---------- Feed ----------
+      var feedList = document.getElementById('feedList');
+      var feedCount = mount.querySelector('[data-feed-count]');
+
+      function pushFeed(ev) {
+        mount.setAttribute('data-feed', 'live');
+        feedList.classList.remove('is-empty');
+        var li = document.createElement('li');
+        li.className = 'feed-item event-' + ev.type;
+        li.innerHTML =
+          '<span class="minute">' + ev.minute + "'</span>" +
+          '<span class="who">' +
+            '<span class="nm">' + ev.player + '</span>' +
+            '<span class="meta">' + metaFor(ev) + '</span>' +
+          '</span>' +
+          '<span class="glyph">' + glyphFor(ev.type) + '</span>';
+        // Newer entries at the top.
+        feedList.insertBefore(li, feedList.firstChild);
+        updateFeedCount();
+      }
+
+      function updateFeedCount() {
+        var n = feedList.querySelectorAll('.feed-item').length;
+        feedCount.textContent = n + (n === 1 ? ' event' : ' events');
+      }
+
+      // ---------- Demo controls ----------
+      var cursor = 0;
+      function playNext() {
+        if (cursor >= QUEUE.length) return;
+        var ev = QUEUE[cursor++];
+        applyEvent(ev);
+        renderMatch(ev.match);
+        pushFeed(ev);
+        flashMatch(ev.match, ev.type === 'goal' ? 'goal' : ev.type);
+        // Demo pacing — instant so reviewers can fire a sequence quickly.
+        var metaClock = mount.querySelector('[data-meta-clock]');
+        if (metaClock) metaClock.textContent = ev.minute + "'";
+      }
+
+      function reset() {
+        cursor = 0;
+        matches = { 1: newMatchState(), 2: newMatchState(), 3: newMatchState() };
+        feedList.innerHTML = '';
+        feedList.classList.add('is-empty');
+        mount.setAttribute('data-feed', 'empty');
+        renderAll();
+        updateFeedCount();
+        var metaClock = mount.querySelector('[data-meta-clock]');
+        if (metaClock) metaClock.textContent = "0'";
+      }
+
+      document.getElementById('simNext').addEventListener('click', playNext);
+      document.getElementById('resetMatch').addEventListener('click', reset);
+
+      // "Goal · Saka (ARS) 24'" — explicit buttons for screenshot-friendly states.
+      document.getElementById('simGoal').addEventListener('click', function () {
+        // Run events up to and including this one if not yet applied.
+        var target = QUEUE.findIndex(function (e) { return e.type === 'goal' && e.player === 'Saka' && e.minute === 14; });
+        if (target < 0) return;
+        while (cursor <= target) playNext();
+      });
+      document.getElementById('simCard').addEventListener('click', function () {
+        var target = QUEUE.findIndex(function (e) { return e.type === 'yellow' && e.player === 'Van Dijk' && e.minute === 38; });
+        if (target < 0) return;
+        while (cursor <= target) playNext();
+      });
+
+      // Toolbar state buttons — Normal / After freeze-frame.
+      var stateButtons = document.querySelectorAll('[data-demo-state]');
+      stateButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var v = btn.getAttribute('data-demo-state');
+          mount.setAttribute('data-demo', v);
+          stateButtons.forEach(function (b) {
+            b.classList.toggle('is-active', b.getAttribute('data-demo-state') === v);
+          });
+          if (v === 'after') {
+            // Pre-run a settled mid-match state for a static-screenshot review.
+            reset();
+            // Run the first 5 events so we can show all three match cards with
+            // some activity (a goal for Saka, Salah, Haaland, Van Dijk card,
+            // and Bruno scoring in the third fixture).
+            for (var i = 0; i < 5; i++) playNext();
+            // Mark the demo as "after" — only the in-component demo markers switch.
+            // The queue cursor is left where it stopped; clicking Simulate next
+            // event continues from there.
+            cursor = 5;
+          } else {
+            reset();
+          }
+        });
+      });
+
+      // Initial render — empty state.
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
