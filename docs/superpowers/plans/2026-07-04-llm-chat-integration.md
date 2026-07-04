@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Builds directly on Backend Foundations, Round Lifecycle, and Transfer Market & Squad API plans — assume `app/league/transfers.py`, `app/league/lineup.py`, `app/league/constants.py`, `app/db/connection.py`, and the existing `app/main.py` routes (`/api/squad`, `/api/players`, `/api/squad/sign`, `/api/squad/release`, `/api/squad/formation`, `/api/squad/captain`, `/api/squad/history`, `/api/round*`, `/api/league/standings`) already exist
-- LLM calls go through **LiteLLM directly to the internal corporate gateway** — env vars `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (see `planning/PLAN.md` section 5). Do **not** use the `cerebras-inference` skill or OpenRouter here — it targets a different provider entirely
+- LLM calls go through **LiteLLM directly to the internal corporate gateway** — env vars `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (see `planning/PLAN.md` section 5). Do **not** use OpenRouter/Cerebras here — this project targets a different provider entirely
 - `LLM_MOCK=true` must produce fully deterministic responses (no network call) — required for fast, free, reproducible tests, per `planning/PLAN.md` section 9
 - Auto-execution is deliberate and has no confirmation step: any transfer/captain/formation change the LLM specifies executes immediately, going through the exact same validation as the manual API endpoints (this is why Task 2 extracts shared functions instead of duplicating logic)
 - The player pool is not exclusively owned (`planning/PLAN.md` section 6) — the LLM can suggest signing any player, "owned by a bot" is never a reason a sign should fail

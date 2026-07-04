@@ -348,7 +348,7 @@ On every backend startup, the app unconditionally wipes and rebuilds the entire 
 
 ## 9. LLM Integration
 
-LLM calls go through LiteLLM directly to the internal corporate gateway — **not** OpenRouter/Cerebras. Do not use the `cerebras-inference` skill for this project; it targets OpenRouter specifically and doesn't apply here.
+LLM calls go through LiteLLM directly to the internal corporate gateway — **not** OpenRouter/Cerebras.
 
 ```python
 from litellm import completion
