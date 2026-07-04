@@ -2129,10 +2129,10 @@
       //       keyed to real people in the market table so the flash lands on a
       //       visible row. -----
       var FEED_QUEUE = [
-        { min: '82', cls: 'feed-goal', text: 'Palmer goal · ARS 2-1 CHE', pts: '+5', scorer: 'Palmer', delta: 5 },
-        { min: '76', cls: 'feed-card-yellow', text: 'Saliba yellow · ARS', pts: '−1', scorer: 'Saliba', delta: -1 },
-        { min: '88', cls: 'feed-goal', text: 'Haaland goal · MCI 4-1 AVL', pts: '+4', scorer: 'Haaland', delta: 4 },
-        { min: '90', cls: 'feed-clean-sheet', text: 'Clean sheet · LIV 1-0 MUN', pts: '+4', scorer: 'Van Dijk', delta: 4 }
+        { min: '82', match: 'ars-che', cls: 'feed-goal',           text: 'Palmer goal · ARS 2-1 CHE', pts: '+5', scorer: 'Palmer', delta: 5 },
+        { min: '76', match: 'ars-che', cls: 'feed-card-yellow',    text: 'Saliba yellow · ARS',      pts: '−1', scorer: 'Saliba', delta: -1 },
+        { min: '88', match: 'mci-avl', cls: 'feed-goal',           text: 'Haaland goal · MCI 4-1 AVL', pts: '+4', scorer: 'Haaland', delta: 4 },
+        { min: '90', match: 'liv-mun', cls: 'feed-clean-sheet',    text: 'Clean sheet · LIV 1-0 MUN',  pts: '+4', scorer: 'Van Dijk', delta: 4 }
       ];
       var feedIdx = 0;
       var triggerFeed = document.getElementById('triggerFeed');
@@ -2141,10 +2141,12 @@
       var clockMin = 78;
       if (triggerFeed && feedList) {
         triggerFeed.addEventListener('click', function () {
-          var ev = FEED_QUEUE[feedIdx % FEED_QUEUE_QUEUE_LEN_OR_FEED(FEED_QUEUE)];
+          var ev = FEED_QUEUE[feedIdx % FEED_QUEUE.length];
           feedIdx++;
-          // animate the affected match card
-          var matchCard = document.querySelector('[data-match-card="mci-avl"]');
+          // animate the fixture this event actually belongs to — keys mirror the
+          // `flash-goal` / `flash-card-yellow` / `flash-card-red` pattern that
+          // matches-block.html applies to the affected match-card root.
+          var matchCard = document.querySelector('[data-match-card="' + ev.match + '"]');
           if (matchCard) {
             matchCard.classList.remove('flash-goal', 'flash-card-yellow', 'flash-card-red');
             void matchCard.offsetWidth; // restart animation
@@ -2169,7 +2171,6 @@
           }
         });
       }
-      function FEED_QUEUE_QUEUE_LEN_OR_FEED(arr) { return arr.length; }
       function bumpMarketScorer(name, delta) {
         if (!marketBody) return;
         var rows = marketBody.querySelectorAll('tr[data-row]');
