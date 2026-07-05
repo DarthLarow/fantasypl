@@ -213,3 +213,8 @@ __marimo__/
 test/node_modules/
 test/test-results/
 test/playwright-report/
+
+# Runtime SQLite database (volume-mounted at db/ per PLAN.md section 4) —
+# rebuilt fresh on every backend startup, never checked in.
+db/*.db
+db/*.db-journal
