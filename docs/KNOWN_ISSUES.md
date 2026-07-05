@@ -74,6 +74,8 @@ Fixed with `headerClass()`/`chevClass()` helpers: the active sort column's heade
 
 Fixed with a row of position filter chips (All positions/GK/DEF/MID/FWD) alongside the tabs, filtering `visible` by `positionFilter`. Verified visually — clicking FWD narrows the table to forwards only. This was later lifted from local component state into a controlled prop as part of #3, so a starting-XI placeholder click can drive it externally.
 
-### 11. Live Matches block isn't scrolled into view when a round's simulation starts
+### 11. ✅ FIXED — Live Matches block isn't scrolled into view when a round's simulation starts
 
 Clicking "Start Round" doesn't scroll the page to the Live Matches section before events begin streaming in — the user has to manually scroll down to see anything happening.
+
+Fixed in `frontend/app/page.tsx`'s `handleAdvance()`: on a `planning → live_round` transition, the new `liveMatchesRef` div scrolls into view right away, before `advanceRound()` even resolves — same pattern as the market scroll-on-placeholder-click fix (#3). Verified via runtime instrumentation that `scrollIntoView({behavior: "smooth", block: "start"})` fires exactly once on the correct, connected DOM node at the right moment; couldn't screen-capture the animation itself in this session since the automation tab reported `document.hidden === true` (Chromium pauses compositor scroll animations for backgrounded tabs) — an environment artifact, not an app bug.
