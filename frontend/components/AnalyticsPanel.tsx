@@ -21,15 +21,23 @@ function bandClass(points: number | undefined): string {
   return "bg-negative-tint border-negative text-negative";
 }
 
-function tierRowSpan(sortedIndex: number, total: number): string {
-  const third = Math.max(1, Math.ceil(total / 3));
-  if (sortedIndex < third) return "row-span-3";
-  if (sortedIndex < third * 2) return "row-span-2";
+// 5 tiers scaled to this player's actual points relative to the squad's
+// highest scorer, instead of a fixed 3-way rank split — a squad where the
+// top scorer has 20 points and the rest have 2-3 previously all landed in
+// the same "row-span-3" tier, making tile area misrepresent the real gap.
+function tierRowSpan(points: number | undefined, maxPoints: number): string {
+  if (!points || maxPoints <= 0) return "row-span-1";
+  const ratio = points / maxPoints;
+  if (ratio >= 0.8) return "row-span-5";
+  if (ratio >= 0.6) return "row-span-4";
+  if (ratio >= 0.4) return "row-span-3";
+  if (ratio >= 0.2) return "row-span-2";
   return "row-span-1";
 }
 
 export function AnalyticsPanel({ squad, standings, history, playerPoints }: AnalyticsPanelProps) {
   const sortedPlayers = squad.players.slice().sort((a, b) => b.price - a.price);
+  const maxPlayerPoints = Math.max(0, ...squad.players.map((p) => playerPoints[p.id] ?? 0));
   const sortedStandings = standings.slice().sort((a, b) => b.total_points - a.total_points);
 
   // Human first, then bots alphabetically — a fixed order for color
@@ -72,15 +80,15 @@ export function AnalyticsPanel({ squad, standings, history, playerPoints }: Anal
             Squad Heatmap
           </h3>
           <div className="grid grid-cols-5 auto-rows-[68px] gap-2 bg-bg-subtle border border-border rounded-lg p-3">
-            {sortedPlayers.map((player, index) => (
+            {sortedPlayers.map((player) => (
               <div
                 key={player.id}
                 data-testid="heatmap-tile"
                 className={`rounded-md border p-1.5 flex flex-col justify-between gap-0.5 overflow-hidden ${bandClass(
                   playerPoints[player.id]
-                )} ${tierRowSpan(index, sortedPlayers.length)}`}
+                )} ${tierRowSpan(playerPoints[player.id], maxPlayerPoints)}`}
               >
-                <span className="font-display font-bold text-2xs uppercase tracking-tight truncate">
+                <span className="font-display font-bold text-2xs uppercase tracking-tight line-clamp-2">
                   {player.name}
                 </span>
                 <div className="flex items-end justify-between gap-2">

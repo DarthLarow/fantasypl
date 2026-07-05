@@ -58,4 +58,41 @@ describe("AnalyticsPanel", () => {
     render(<AnalyticsPanel squad={squad} standings={standings} history={emptyHistory} playerPoints={{ p1: 12 }} />);
     expect(screen.getByText(/no rounds played yet/i)).toBeInTheDocument();
   });
+
+  it("sizes heatmap tiles by each player's actual points relative to the squad's top scorer, not by a fixed rank tier", () => {
+    const multiSquad: Squad = {
+      ...squad,
+      players: [
+        { id: "top", name: "Top Scorer", position: "FWD", club: "Arsenal", price: 900, skill_rating: 90, is_starting: true },
+        { id: "mid", name: "Mid Scorer", position: "MID", club: "Chelsea", price: 500, skill_rating: 80, is_starting: true },
+        { id: "low", name: "Low Scorer", position: "DEF", club: "Liverpool", price: 400, skill_rating: 70, is_starting: true },
+      ],
+    };
+    render(
+      <AnalyticsPanel
+        squad={multiSquad} standings={standings} history={history}
+        playerPoints={{ top: 20, mid: 8, low: 1 }}
+      />
+    );
+    const tiles = screen.getAllByTestId("heatmap-tile");
+    const topTile = tiles.find((t) => t.textContent?.includes("Top Scorer"))!;
+    const midTile = tiles.find((t) => t.textContent?.includes("Mid Scorer"))!;
+    const lowTile = tiles.find((t) => t.textContent?.includes("Low Scorer"))!;
+    expect(topTile.className).toContain("row-span-5"); // 20/20 = 1.0
+    expect(midTile.className).toContain("row-span-3"); // 8/20 = 0.4
+    expect(lowTile.className).toContain("row-span-1"); // 1/20 = 0.05
+  });
+
+  it("lets a long player name wrap onto multiple lines instead of a single truncated line", () => {
+    const longNameSquad: Squad = {
+      ...squad,
+      players: [
+        { id: "p1", name: "A Very Long Player Name That Would Overflow", position: "MID", club: "Arsenal", price: 900, skill_rating: 88, is_starting: true },
+      ],
+    };
+    render(<AnalyticsPanel squad={longNameSquad} standings={standings} history={history} playerPoints={{ p1: 12 }} />);
+    const nameEl = screen.getByText("A Very Long Player Name That Would Overflow");
+    expect(nameEl.className).toContain("line-clamp-2");
+    expect(nameEl.className).not.toContain("truncate");
+  });
 });
