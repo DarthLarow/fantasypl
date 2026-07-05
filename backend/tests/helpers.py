@@ -13,12 +13,13 @@ TOP_N = 3
 
 
 def sign_full_squad(conn, manager_id: str, rng: random.Random | None = None) -> None:
-    """Gives `manager_id` a complete 15-player squad on top of the empty
-    `squads` row `reset_and_seed` already created for it, the way a user
-    would build one up through the market. Since defect #8, only the bot
-    managers get auto-drafted at seed time — My Team starts empty — so tests
-    that exercise squad-management/round-lifecycle/chat logic unrelated to
-    that empty-start behavior itself use this to set up a populated squad.
+    """Gives `manager_id` a complete, round-ready 15-player squad (including a
+    captain) on top of the empty `squads` row `reset_and_seed` already created
+    for it, the way a user would build one up through the market. Since
+    defect #8, only the bot managers get auto-drafted at seed time — My Team
+    starts empty — so tests that exercise squad-management/round-lifecycle/
+    chat logic unrelated to that empty-start behavior itself use this to set
+    up a populated squad.
     """
     rng = rng or random.Random()
     pool = build_player_pool()
@@ -37,4 +38,8 @@ def sign_full_squad(conn, manager_id: str, rng: random.Random | None = None) -> 
         "UPDATE managers SET budget_remaining = ? WHERE id = ?",
         (STARTING_BUDGET - total_spent, manager_id),
     )
+    # #28: a round can't start without a captain — pick any starter so this
+    # helper always produces a squad that's actually ready to launch a round.
+    captain_id = next(p.id for p in squad if lineup[p.id])
+    conn.execute("UPDATE squads SET captain_player_id = ? WHERE id = ?", (captain_id, squad_id))
     conn.commit()

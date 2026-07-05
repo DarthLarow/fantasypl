@@ -5,6 +5,7 @@ import pytest
 from app.db.init_db import reset_and_seed
 from app.league.round_lifecycle import (
     IncompleteSquad,
+    NoCaptainSet,
     SeasonComplete,
     advance_round,
     get_current_round,
@@ -171,6 +172,22 @@ def test_advance_round_rejects_planning_to_live_round_with_a_freshly_seeded_empt
 
     with pytest.raises(IncompleteSquad):
         advance_round(db_conn, rng=random.Random(2))
+
+
+def test_advance_round_rejects_planning_to_live_round_without_a_captain_selected(db_conn):
+    """#28: a full 15-player squad with no captain could still start a round,
+    silently losing the captain-doubling bonus with no warning."""
+    reset_and_seed(db_conn, rng=random.Random(1))
+    sign_full_squad(db_conn, "default", random.Random(1))
+    db_conn.execute("UPDATE squads SET captain_player_id = NULL WHERE manager_id = 'default'")
+    db_conn.commit()
+
+    with pytest.raises(NoCaptainSet):
+        advance_round(db_conn, rng=random.Random(2))
+
+    # The attempted advance must not have mutated anything — still planning.
+    current = get_current_round(db_conn)
+    assert current["phase"] == "planning"
 
 
 def test_advance_round_succeeds_once_the_incomplete_squad_is_topped_back_up(db_conn):

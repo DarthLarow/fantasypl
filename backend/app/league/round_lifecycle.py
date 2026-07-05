@@ -23,6 +23,31 @@ class IncompleteSquad(Exception):  # noqa: N818 — plan-specified public interf
     pass
 
 
+class NoCaptainSet(Exception):  # noqa: N818 — plan-specified public interface name
+    pass
+
+
+def _find_manager_without_captain(conn: sqlite3.Connection) -> str | None:
+    """Return a human-readable description of the first manager with no
+    captain set ("Your squad" for the human manager, "<Bot name>'s squad"
+    otherwise), or None if every manager has a captain. Bots always pick one
+    during planning (see bot_manager.py), so in practice only the human can
+    trip this, but the query is manager-generic for consistency with
+    `_find_incomplete_squad` above."""
+    row = conn.execute(
+        """
+        SELECT m.name, m.is_bot
+        FROM managers m
+        JOIN squads s ON s.manager_id = m.id
+        WHERE s.captain_player_id IS NULL
+        LIMIT 1
+        """
+    ).fetchone()
+    if row is None:
+        return None
+    return "Your squad" if not row["is_bot"] else f"{row['name']}'s squad"
+
+
 def _find_incomplete_squad(conn: sqlite3.Connection) -> str | None:
     """Return a human-readable description of the first manager whose squad
     is short of the full 15-player quota ("Your squad" for the human
@@ -79,6 +104,12 @@ def advance_round(conn: sqlite3.Connection, rng: random.Random | None = None) ->
             raise IncompleteSquad(
                 f"{incomplete_squad_desc} is short of the {TOTAL_SQUAD_SIZE}-player "
                 "quota — sign a replacement before starting the round"
+            )
+
+        no_captain_desc = _find_manager_without_captain(conn)
+        if no_captain_desc is not None:
+            raise NoCaptainSet(
+                f"{no_captain_desc} has no captain — pick one before starting the round"
             )
 
         events = simulate_round(conn, current["id"], rng)

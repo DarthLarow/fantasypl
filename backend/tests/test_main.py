@@ -171,6 +171,36 @@ def test_advance_round_returns_400_when_my_squad_is_incomplete(client_with_squad
     }
 
 
+def test_advance_round_returns_400_when_no_captain_is_set(client_with_squad: TestClient):
+    """#28: a full squad with no captain could still start a round, silently
+    losing the captain-doubling bonus with no warning to the user."""
+    client = client_with_squad
+    squad = client.get("/api/squad", params={"manager_id": "default"}).json()
+    captain_id = squad["captain_player_id"]
+    assert captain_id is not None  # sign_full_squad now always sets one
+
+    # Releasing the captain clears captain_player_id (transfers.py); sign a
+    # same-position replacement to keep the squad at 15 without picking a
+    # new captain, reproducing "signed a full squad, never chose a captain".
+    captain = next(p for p in squad["players"] if p["id"] == captain_id)
+    release_response = client.post("/api/squad/release", json={"player_id": captain_id})
+    assert release_response.status_code == 200
+    free_agent = _free_agent(client, position=captain["position"])
+    sign_response = client.post("/api/squad/sign", json={"player_id": free_agent["id"]})
+    assert sign_response.status_code == 200
+    assert sign_response.json()["captain_player_id"] is None
+
+    response = client.post("/api/round/advance")
+    assert response.status_code == 400
+    assert "captain" in response.json()["detail"].lower()
+
+    # Nothing should have advanced — still planning, round 1.
+    round_state = client.get("/api/round").json()
+    assert round_state == {
+        "round_index": 1, "phase": "planning", "season_complete": False, "total_rounds": 5,
+    }
+
+
 def test_season_reset_starts_a_fresh_season(client_with_squad: TestClient):
     client = client_with_squad
     for round_number in range(5):
