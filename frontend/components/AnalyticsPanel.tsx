@@ -14,20 +14,27 @@ const HUMAN_MANAGER_ID = "default";
 // manager's color never changes round to round as standings reorder.
 const LINE_COLORS = ["var(--brand)", "var(--accent)", "var(--positive)", "var(--caution)"];
 
-function bandClass(points: number | undefined): string {
-  if (points === undefined) return "bg-bg-subtle border-border text-text-muted";
-  if (points >= 8) return "bg-positive-tint border-positive text-positive-strong";
-  if (points >= 4) return "bg-caution-tint border-caution text-caution";
-  return "bg-negative-tint border-negative text-negative";
+// Vivid 3-way scale relative to THIS squad's own point spread (#26) — the
+// squad's lowest scorer is vivid red, a mid-range scorer vivid yellow, the
+// top scorer vivid green — rather than fixed absolute thresholds. Falls
+// back to a neutral tile when there's no data yet or every player is tied
+// (no meaningful low/high to contrast).
+function bandClass(points: number | undefined, minPoints: number, maxPoints: number): string {
+  if (points === undefined || maxPoints === minPoints) {
+    return "bg-bg-subtle border-border text-text-muted";
+  }
+  const ratio = (points - minPoints) / (maxPoints - minPoints);
+  if (ratio >= 2 / 3) return "bg-positive-strong border-positive text-text-inverse";
+  if (ratio >= 1 / 3) return "bg-caution-bright border-caution text-text-primary";
+  return "bg-negative border-negative-strong text-text-inverse";
 }
 
-// 5 tiers scaled to this player's actual points relative to the squad's
-// highest scorer, instead of a fixed 3-way rank split — a squad where the
-// top scorer has 20 points and the rest have 2-3 previously all landed in
-// the same "row-span-3" tier, making tile area misrepresent the real gap.
-function tierRowSpan(points: number | undefined, maxPoints: number): string {
-  if (!points || maxPoints <= 0) return "row-span-1";
-  const ratio = points / maxPoints;
+// 5 tiers scaled to this player's price relative to the squad's priciest
+// player (#26) — tile area reflects spend, independent of the point-based
+// color above.
+function tierRowSpan(value: number | undefined, maxValue: number): string {
+  if (!value || maxValue <= 0) return "row-span-1";
+  const ratio = value / maxValue;
   if (ratio >= 0.8) return "row-span-5";
   if (ratio >= 0.6) return "row-span-4";
   if (ratio >= 0.4) return "row-span-3";
@@ -37,7 +44,10 @@ function tierRowSpan(points: number | undefined, maxPoints: number): string {
 
 export function AnalyticsPanel({ squad, standings, history, playerPoints }: AnalyticsPanelProps) {
   const sortedPlayers = squad.players.slice().sort((a, b) => b.price - a.price);
-  const maxPlayerPoints = Math.max(0, ...squad.players.map((p) => playerPoints[p.id] ?? 0));
+  const maxPlayerPrice = Math.max(0, ...squad.players.map((p) => p.price));
+  const squadPointValues = squad.players.map((p) => playerPoints[p.id]).filter((v): v is number => v !== undefined);
+  const minPlayerPoints = squadPointValues.length ? Math.min(...squadPointValues) : 0;
+  const maxPlayerPoints = squadPointValues.length ? Math.max(...squadPointValues) : 0;
   const sortedStandings = standings.slice().sort((a, b) => b.total_points - a.total_points);
 
   // Human first, then bots alphabetically — a fixed order for color
@@ -106,14 +116,16 @@ export function AnalyticsPanel({ squad, standings, history, playerPoints }: Anal
                 key={player.id}
                 data-testid="heatmap-tile"
                 className={`rounded-md border p-1.5 flex flex-col justify-between gap-0.5 overflow-hidden ${bandClass(
-                  playerPoints[player.id]
-                )} ${tierRowSpan(playerPoints[player.id], maxPlayerPoints)}`}
+                  playerPoints[player.id],
+                  minPlayerPoints,
+                  maxPlayerPoints
+                )} ${tierRowSpan(player.price, maxPlayerPrice)}`}
               >
                 <span className="font-display font-bold text-2xs uppercase tracking-tight line-clamp-2">
                   {player.name}
                 </span>
                 <div className="flex items-end justify-between gap-2">
-                  <span className="font-mono text-2xs text-text-muted truncate">${player.price.toLocaleString("en-US")}</span>
+                  <span className="font-mono text-2xs opacity-75 truncate">${player.price.toLocaleString("en-US")}</span>
                   <span className="font-display font-black text-base [font-feature-settings:var(--num-features)] flex-none">
                     {playerPoints[player.id] ?? "–"}
                   </span>

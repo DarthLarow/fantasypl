@@ -59,7 +59,32 @@ describe("AnalyticsPanel", () => {
     expect(screen.getByText(/no rounds played yet/i)).toBeInTheDocument();
   });
 
-  it("sizes heatmap tiles by each player's actual points relative to the squad's top scorer, not by a fixed rank tier", () => {
+  it("sizes heatmap tiles by each player's price relative to the squad's priciest player, not by points (#26)", () => {
+    const multiSquad: Squad = {
+      ...squad,
+      players: [
+        { id: "priciest", name: "Priciest", position: "FWD", club: "Arsenal", price: 900, skill_rating: 90, is_starting: true },
+        { id: "mid", name: "Mid Price", position: "MID", club: "Chelsea", price: 360, skill_rating: 80, is_starting: true },
+        { id: "cheapest", name: "Cheapest", position: "DEF", club: "Liverpool", price: 45, skill_rating: 70, is_starting: true },
+      ],
+    };
+    render(
+      <AnalyticsPanel
+        squad={multiSquad} standings={standings} history={history}
+        // Points deliberately don't track price rank, to prove size follows price, not points.
+        playerPoints={{ priciest: 1, mid: 8, cheapest: 20 }}
+      />
+    );
+    const tiles = screen.getAllByTestId("heatmap-tile");
+    const priciestTile = tiles.find((t) => t.textContent?.includes("Priciest"))!;
+    const midTile = tiles.find((t) => t.textContent?.includes("Mid Price"))!;
+    const cheapestTile = tiles.find((t) => t.textContent?.includes("Cheapest"))!;
+    expect(priciestTile.className).toContain("row-span-5"); // 900/900 = 1.0
+    expect(midTile.className).toContain("row-span-3"); // 360/900 = 0.4
+    expect(cheapestTile.className).toContain("row-span-1"); // 45/900 = 0.05
+  });
+
+  it("colors heatmap tiles by a vivid points scale: lowest scorer red, mid scorer yellow, top scorer green (#26)", () => {
     const multiSquad: Squad = {
       ...squad,
       players: [
@@ -71,16 +96,16 @@ describe("AnalyticsPanel", () => {
     render(
       <AnalyticsPanel
         squad={multiSquad} standings={standings} history={history}
-        playerPoints={{ top: 20, mid: 8, low: 1 }}
+        playerPoints={{ top: 20, mid: 10, low: 0 }}
       />
     );
     const tiles = screen.getAllByTestId("heatmap-tile");
     const topTile = tiles.find((t) => t.textContent?.includes("Top Scorer"))!;
     const midTile = tiles.find((t) => t.textContent?.includes("Mid Scorer"))!;
     const lowTile = tiles.find((t) => t.textContent?.includes("Low Scorer"))!;
-    expect(topTile.className).toContain("row-span-5"); // 20/20 = 1.0
-    expect(midTile.className).toContain("row-span-3"); // 8/20 = 0.4
-    expect(lowTile.className).toContain("row-span-1"); // 1/20 = 0.05
+    expect(topTile.className).toContain("bg-positive-strong");
+    expect(midTile.className).toContain("bg-caution-bright");
+    expect(lowTile.className).toContain("bg-negative");
   });
 
   it("shows an info tooltip explaining heatmap points are personal, not a manager-attributed total (#25)", () => {
