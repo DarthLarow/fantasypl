@@ -463,3 +463,50 @@ def test_rotate_player_not_in_my_squad_returns_400(client: TestClient):
         "/api/squad/rotate", json={"player_in": outside_player["id"], "player_out": starter["id"]}
     )
     assert response.status_code == 400
+
+
+def test_watchlist_add_then_remove(client: TestClient):
+    any_player = client.get("/api/players").json()["players"][0]
+
+    add_response = client.post(f"/api/watchlist/{any_player['id']}")
+    assert add_response.status_code == 200
+    assert add_response.json() == {"player_id": any_player["id"], "is_watched": True}
+
+    watched_state = next(
+        p for p in client.get("/api/players").json()["players"] if p["id"] == any_player["id"]
+    )
+    assert watched_state["is_watched"] is True
+
+    remove_response = client.delete(f"/api/watchlist/{any_player['id']}")
+    assert remove_response.status_code == 200
+    assert remove_response.json() == {"player_id": any_player["id"], "is_watched": False}
+
+    unwatched_state = next(
+        p for p in client.get("/api/players").json()["players"] if p["id"] == any_player["id"]
+    )
+    assert unwatched_state["is_watched"] is False
+
+
+def test_watchlist_add_is_idempotent(client: TestClient):
+    any_player = client.get("/api/players").json()["players"][0]
+    client.post(f"/api/watchlist/{any_player['id']}")
+
+    response = client.post(f"/api/watchlist/{any_player['id']}")
+    assert response.status_code == 200
+    assert response.json()["is_watched"] is True
+
+
+def test_watchlist_remove_is_idempotent(client: TestClient):
+    any_player = client.get("/api/players").json()["players"][0]  # never watched
+
+    response = client.delete(f"/api/watchlist/{any_player['id']}")
+    assert response.status_code == 200
+    assert response.json()["is_watched"] is False
+
+
+def test_watchlist_toggle_unknown_player_returns_404(client: TestClient):
+    response = client.post("/api/watchlist/not-a-real-id")
+    assert response.status_code == 404
+
+    response = client.delete("/api/watchlist/not-a-real-id")
+    assert response.status_code == 404

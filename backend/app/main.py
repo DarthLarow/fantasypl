@@ -2,7 +2,9 @@ import asyncio
 import json
 import random
 import time
+import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
@@ -326,6 +328,35 @@ def create_app() -> FastAPI:
             conn.execute("UPDATE squad_players SET is_starting = 0 WHERE id = ?", (row_out["id"],))
             conn.commit()
             return _squad_response(conn, HUMAN_MANAGER_ID)
+        finally:
+            conn.close()
+
+    @app.post("/api/watchlist/{player_id}")
+    def post_watchlist(player_id: str) -> dict:
+        conn = get_connection()
+        try:
+            exists = conn.execute("SELECT 1 FROM players WHERE id = ?", (player_id,)).fetchone()
+            if exists is None:
+                raise HTTPException(status_code=404, detail="Player not found")
+            conn.execute(
+                "INSERT OR IGNORE INTO watchlist (id, player_id, added_at) VALUES (?, ?, ?)",
+                (str(uuid.uuid4()), player_id, datetime.now(timezone.utc).isoformat()),
+            )
+            conn.commit()
+            return {"player_id": player_id, "is_watched": True}
+        finally:
+            conn.close()
+
+    @app.delete("/api/watchlist/{player_id}")
+    def delete_watchlist(player_id: str) -> dict:
+        conn = get_connection()
+        try:
+            exists = conn.execute("SELECT 1 FROM players WHERE id = ?", (player_id,)).fetchone()
+            if exists is None:
+                raise HTTPException(status_code=404, detail="Player not found")
+            conn.execute("DELETE FROM watchlist WHERE player_id = ?", (player_id,))
+            conn.commit()
+            return {"player_id": player_id, "is_watched": False}
         finally:
             conn.close()
 
