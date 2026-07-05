@@ -1,0 +1,1192 @@
+<!-- @dsCard group="Team" -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FantasyPL — Team Block (Squad Management)</title>
+
+  <!-- Web fonts for the preview. Downstream apps load their own; tokens.css
+       carries robust fallbacks so the system degrades gracefully offline. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Saira+Expanded:wght@500;600;700;800&family=Hanken+Grotesk:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- The single source of truth. -->
+  <link rel="stylesheet" href="./tokens.css" />
+
+  <style>
+    /* ---- Preview-page-only presentation. Every value below is a token. ---- */
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg-base);
+      color: var(--text-secondary);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      line-height: var(--leading-normal);
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, h4 { margin: 0; color: var(--text-primary); line-height: var(--leading-tight); }
+
+    /* Reused structural devices — match the style-guide / header files. */
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      font-weight: var(--weight-medium);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    /* ==========  PREVIEW TOOLBAR (not part of the component)  ========== */
+    .preview-toolbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: var(--space-5) var(--space-6);
+    }
+    .preview-toolbar-inner {
+      max-width: var(--content-max);
+      margin: 0 auto;
+      display: flex;
+      align-items: flex-end;
+      gap: var(--space-6);
+      flex-wrap: wrap;
+    }
+    .toolbar-group { display: flex; flex-direction: column; gap: var(--space-2); }
+    .toolbar-divider {
+      width: 1px; align-self: stretch;
+      background: var(--border-strong);
+      min-height: 40px;
+    }
+    .preview-toolbar-btns { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+    .preview-toolbar-note {
+      margin: 0;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      flex-basis: 100%;
+    }
+
+    /* ---- Buttons (same conventions as style-guide.html) ---- */
+    .btn {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--weight-semibold);
+      border-radius: var(--radius-md);
+      padding: var(--space-3) var(--space-5);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background var(--dur-fast) var(--ease-standard),
+                  border-color var(--dur-fast) var(--ease-standard),
+                  transform var(--dur-fast) var(--ease-out),
+                  box-shadow var(--dur-fast) var(--ease-standard),
+                  color var(--dur-fast) var(--ease-standard);
+      display: inline-flex; align-items: center; gap: var(--space-2);
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn-primary { background: var(--accent); color: var(--text-on-accent); box-shadow: var(--shadow-accent); }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: transparent; color: var(--brand); border-color: var(--border-strong); }
+    .btn-secondary:hover { background: var(--brand-tint); border-color: var(--brand-tint-2); }
+    .btn-secondary.is-active {
+      background: var(--brand-tint);
+      border-color: var(--brand-tint-2);
+      color: var(--brand);
+      box-shadow: inset 0 0 0 1px var(--brand-tint-2);
+    }
+    .btn-ghost { background: transparent; color: var(--brand-soft); }
+    .btn-ghost:hover { background: var(--bg-subtle); }
+    .btn[disabled] { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+    /* ==========  THE COMPONENT — manager selector + pitch + bench  ========== */
+    .preview-stage { padding: var(--space-10) var(--space-6); }
+    .preview-stage-inner { max-width: var(--content-max); margin: 0 auto; }
+
+    .team-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    /* ---- Manager selector + meta bar ---- */
+    .team-head {
+      padding: var(--space-5) var(--space-6);
+      display: flex;
+      align-items: center;
+      gap: var(--space-6);
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+    .manager-tabs {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+    }
+    .manager-tab {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: var(--space-2) var(--space-4);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--brand);
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--weight-semibold);
+      cursor: pointer;
+      transition: background var(--dur-fast) var(--ease-standard),
+                  border-color var(--dur-fast) var(--ease-standard),
+                  color var(--dur-fast) var(--ease-standard);
+      white-space: nowrap;
+      line-height: var(--leading-tight);
+    }
+    .manager-tab:hover { background: var(--bg-subtle); }
+    .manager-tab.is-active {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: var(--text-on-brand);
+    }
+    .manager-tab .tab-name {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      letter-spacing: var(--tracking-tight);
+      font-size: var(--text-sm);
+    }
+    .manager-tab .tab-role {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wide);
+      text-transform: uppercase;
+      opacity: 0.7;
+    }
+    .manager-tab.is-active .tab-role { color: var(--overlay-white-72); opacity: 1; }
+
+    .team-meta {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: var(--space-5);
+      flex-wrap: wrap;
+    }
+    .meta-chip {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 78px;
+    }
+    .meta-chip .lbl {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      text-transform: uppercase;
+      letter-spacing: var(--tracking-wider);
+      color: var(--text-muted);
+    }
+    .meta-chip .val {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-lg);
+      line-height: var(--leading-tight);
+      color: var(--text-primary);
+      font-feature-settings: var(--num-features);
+    }
+
+    /* Read-only ribbon — visible only when an opponent manager is selected. */
+    .readonly-ribbon {
+      display: none;
+      align-items: center;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-6);
+      background: var(--brand-tint);
+      border-bottom: 1px solid var(--brand-tint-2);
+      color: var(--brand-soft);
+      font-size: var(--text-xs);
+      font-weight: var(--weight-medium);
+      letter-spacing: var(--tracking-wide);
+      text-transform: uppercase;
+    }
+    .readonly-ribbon .lock {
+      width: 18px; height: 18px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--brand);
+      color: var(--text-on-brand);
+      border-radius: var(--radius-pill);
+      font-family: var(--font-display);
+      font-weight: var(--weight-black);
+      font-size: var(--text-2xs);
+    }
+    .team-block[data-manager="richards"] .readonly-ribbon,
+    .team-block[data-manager="carragher"] .readonly-ribbon,
+    .team-block[data-manager="henry"] .readonly-ribbon { display: flex; }
+
+    /* When we're viewing a bot, hide the editable affordances from CSS — and
+       additionally add a visible cue to make the read-only state unmistakable.
+       The bench strip stays visible (opponents have a real squad) but the
+       cards inside lose the drag affordance and the "drag to rotate" hint is
+       replaced with a read-only note. */
+    .team-block[data-manager="richards"] .formation-select,
+    .team-block[data-manager="carragher"] .formation-select,
+    .team-block[data-manager="henry"] .formation-select,
+    .team-block[data-manager="richards"] .bench-head .hint,
+    .team-block[data-manager="carragher"] .bench-head .hint,
+    .team-block[data-manager="henry"] .bench-head .hint { display: none; }
+    .team-block[data-manager="richards"] .bench-strip .bench-head::after,
+    .team-block[data-manager="carragher"] .bench-strip .bench-head::after,
+    .team-block[data-manager="henry"] .bench-strip .bench-head::after {
+      content: "Read-only — viewing rival manager";
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wide);
+      text-transform: uppercase;
+      color: var(--brand-soft);
+    }
+    .team-block[data-manager="richards"] [data-bench-card],
+    .team-block[data-manager="carragher"] [data-bench-card],
+    .team-block[data-manager="henry"] [data-bench-card] { cursor: default; }
+    .team-block[data-manager="richards"] [data-pitch-card],
+    .team-block[data-manager="carragher"] [data-pitch-card],
+    .team-block[data-manager="henry"] [data-pitch-card] { cursor: default; }
+
+    /* The pitch and bench switch into a slightly quieter visual when read-only —
+       the affordances that imply editorial control recede. */
+    .team-block[data-manager="richards"] .pitch::before,
+    .team-block[data-manager="carragher"] .pitch::before,
+    .team-block[data-manager="henry"] .pitch::before { opacity: 0.85; }
+    .team-block[data-manager="richards"] .bench-strip,
+    .team-block[data-manager="carragher"] .bench-strip,
+    .team-block[data-manager="henry"] .bench-strip {
+      background: var(--surface-sunken);
+      opacity: 0.92;
+    }
+
+    /* ---- Controls row above the pitch (formation selector, total, etc.) ---- */
+    .team-controls {
+      padding: var(--space-4) var(--space-6);
+      display: flex;
+      align-items: center;
+      gap: var(--space-5);
+      border-bottom: 1px solid var(--border-muted);
+      background: var(--surface);
+      flex-wrap: wrap;
+    }
+    .formation-select {
+      display: flex; align-items: center; gap: var(--space-3);
+    }
+    .formation-select .label {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      text-transform: uppercase;
+      letter-spacing: var(--tracking-wider);
+      color: var(--text-muted);
+    }
+    .formation-pill {
+      display: inline-flex; align-items: center; gap: var(--space-2);
+      padding: var(--space-2) var(--space-4);
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--brand);
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-base);
+      letter-spacing: var(--tracking-tight);
+      cursor: pointer;
+    }
+    .formation-pill .caret {
+      font-size: var(--text-xs);
+      color: var(--brand-soft);
+    }
+    .formation-pill[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+    .team-controls .total-pill {
+      display: flex; align-items: center; gap: var(--space-3);
+      padding: var(--space-2) var(--space-4);
+      border-radius: var(--radius-pill);
+      background: var(--brand-tint);
+      color: var(--brand);
+      margin-left: auto;
+    }
+    .team-controls .total-pill .lbl {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      text-transform: uppercase;
+      letter-spacing: var(--tracking-wider);
+    }
+    .team-controls .total-pill .num {
+      font-family: var(--font-display);
+      font-weight: var(--weight-black);
+      font-size: var(--text-xl);
+      font-feature-settings: var(--num-features);
+      line-height: var(--leading-none);
+    }
+    .team-controls .total-pill .cap {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      color: var(--text-muted);
+    }
+
+    /* ---- Pitch canvas ---- */
+    .pitch-wrap { padding: var(--space-6); }
+    .pitch {
+      position: relative;
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      border: 1px solid var(--pitch-edge);
+      box-shadow: var(--shadow-md);
+      /* light-theme striped turf */
+      background-image:
+        repeating-linear-gradient(180deg,
+          var(--pitch-turf-a) 0 56px,
+          var(--pitch-turf-b) 56px 112px);
+      padding: var(--space-10) var(--space-6) var(--space-8);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+      min-height: 580px;
+    }
+    /* Pitch line markings — same painted-on white lines as the rest of the system. */
+    .pitch::before {
+      content: ""; position: absolute; inset: 14px;
+      border: 2px solid var(--pitch-line);
+      border-radius: var(--radius-lg);
+      pointer-events: none;
+    }
+
+    .role-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: var(--space-4);
+      flex-wrap: wrap;
+      position: relative;
+      z-index: 1;
+    }
+
+    .role-row .row-label {
+      position: absolute;
+      left: var(--space-3);
+      top: 50%;
+      transform: translateY(-50%);
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      text-transform: uppercase;
+      letter-spacing: var(--tracking-wider);
+      color: var(--brand-deep);
+      opacity: 0.55;
+    }
+
+    /* === Player card — reused idiom from style-guide, retuned for the pitch === */
+    .player-card {
+      position: relative;
+      width: 158px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+      transition: box-shadow var(--flash-duration) var(--ease-flash),
+                  transform var(--dur-fast) var(--ease-out),
+                  border-color var(--dur-fast) var(--ease-standard);
+    }
+    .team-block:not([data-manager="richards"]):not([data-manager="carragher"]):not([data-manager="henry"]) [data-pitch-card] { cursor: grab; }
+    .team-block:not([data-manager="richards"]):not([data-manager="carragher"]):not([data-manager="henry"]) [data-pitch-card]:active { cursor: grabbing; }
+    .team-block:not([data-manager="richards"]):not([data-manager="carragher"]):not([data-manager="henry"]) [data-pitch-card]:hover {
+      transform: translateY(-2px);
+      border-color: var(--brand-tint-2);
+    }
+
+    .player-card.is-drag-over {
+      box-shadow: 0 0 0 3px var(--accent), var(--shadow-lg);
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+    .player-card.is-drag-invalid {
+      box-shadow: 0 0 0 3px var(--negative), var(--shadow-md);
+    }
+    .player-card .pc-top {
+      background: var(--brand);
+      color: var(--text-on-brand);
+      padding: var(--space-2) var(--space-3);
+      display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+    }
+    .pc-top .pc-name {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-xs);
+      text-transform: uppercase;
+      letter-spacing: var(--tracking-tight);
+      line-height: var(--leading-tight);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .pc-top .pc-club {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      color: var(--overlay-white-72);
+      letter-spacing: var(--tracking-wide);
+      flex: none;
+    }
+    .pc-top.pos-gk  { background: var(--pos-gk); }
+    .pc-top.pos-def { background: var(--pos-def); }
+    .pc-top.pos-mid { background: var(--pos-mid); }
+    .pc-top.pos-fwd { background: var(--pos-fwd); color: var(--text-on-accent); }
+    .pc-top.pos-fwd .pc-club { color: var(--overlay-white-86); }
+
+    .pc-pos {
+      position: absolute;
+      top: var(--space-2); right: var(--space-3);
+      width: 22px; height: 22px;
+      border-radius: var(--radius-pill);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--font-display);
+      font-weight: var(--weight-black);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wide);
+      background: var(--brand-deep);
+      color: var(--text-inverse);
+      border: 1px solid var(--overlay-white-16);
+    }
+
+    .player-card .pc-body {
+      padding: var(--space-3);
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+    .pc-body .price {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
+      font-feature-settings: var(--num-features);
+    }
+    .pc-body .price .of {
+      display: block;
+      font-size: var(--text-2xs);
+      color: var(--text-muted);
+      letter-spacing: var(--tracking-wide);
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+    .pc-body .pts {
+      text-align: right;
+    }
+    .pc-body .pts .num {
+      font-family: var(--font-display);
+      font-weight: var(--weight-black);
+      font-size: var(--text-2xl);
+      line-height: var(--leading-none);
+      color: var(--text-primary);
+      font-feature-settings: var(--num-features);
+      transition: color var(--flash-duration) var(--ease-flash);
+    }
+    .pc-body .pts .num.is-captain::after {
+      content: " ×2";
+      font-family: var(--font-mono);
+      font-weight: var(--weight-medium);
+      font-size: var(--text-xs);
+      color: var(--accent-strong);
+    }
+    .pc-body .pts .delta {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      color: var(--positive);
+      font-feature-settings: var(--num-features);
+      margin-top: 2px;
+    }
+
+    /* Captain armband — the literal artefact from the style guide, retained
+       as the canonical "this player is captain" badge. */
+    .pc-armband {
+      position: absolute;
+      top: -10px; right: -8px;
+      width: 26px; height: 26px;
+      border-radius: var(--radius-pill);
+      background: var(--accent);
+      color: var(--text-on-accent);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--font-display);
+      font-weight: var(--weight-black);
+      font-size: var(--text-sm);
+      box-shadow: var(--shadow-accent);
+      border: 2px solid var(--text-inverse);
+      z-index: 2;
+    }
+
+    /* Bench strip — a single sunken row of four cards, each draggable in
+       the editable state, each visibly a bench player in the read-only state. */
+    .bench-strip {
+      margin: 0 var(--space-6) var(--space-6);
+      padding: var(--space-4);
+      background: var(--surface-sunken);
+      border: 1px solid var(--border-muted);
+      border-radius: var(--radius-lg);
+    }
+    .bench-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: var(--space-3);
+    }
+    .bench-head .title {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .bench-head .hint {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    .team-block:not([data-manager="richards"]):not([data-manager="carragher"]):not([data-manager="henry"]) .bench-head .hint { color: var(--brand-soft); }
+
+    .bench-row {
+      display: flex;
+      align-items: stretch;
+      gap: var(--space-4);
+      flex-wrap: wrap;
+    }
+    /* Bench cards reuse the .player-card idiom at a smaller scale. */
+    .bench-row .player-card {
+      width: 168px;
+    }
+    .bench-row .player-card.is-dragging {
+      opacity: 0.4;
+    }
+
+    /* Selection flash — used both for the simulated "after" rotation and any
+       click-to-swap demo. The 500ms flash matches the style-guide flash. */
+    .player-card.flash-swap {
+      box-shadow: 0 0 0 3px var(--positive-strong), var(--shadow-lg);
+    }
+
+    /* Demo helpers — visible only when preview-toolbar shows them. */
+    .demo-before { display: inline; }
+    .demo-after { display: none; }
+    .team-block[data-state="after"] .demo-before { display: none; }
+    .team-block[data-state="after"] .demo-after { display: inline; }
+
+    /* Pitch-view recipe by data-formation — only 4-4-2 rendered by default.
+       The formation pill above the pitch cycles the label through all 7
+       formations; layout re-rendering across formations is the real app's
+       job, exposed via the "All 7" preview-only mode below. */
+    .pitch[data-formation] .row-GK { justify-content: center; }
+
+    /* ====== "All 7 formations" preview-only mode ====== */
+    .pitch[data-formation="all-seven"] {
+      padding: var(--space-6);
+      gap: var(--space-6);
+      flex-direction: column;
+    }
+    .pitch[data-formation="all-seven"]::before { display: none; }
+    .formation-strip-head {
+      display: flex; align-items: baseline; gap: var(--space-4);
+      padding: var(--space-2) var(--space-4);
+      border-bottom: 1px solid var(--border-muted);
+      color: var(--text-secondary);
+      font-size: var(--text-xs);
+    }
+    .formation-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: var(--space-5);
+    }
+    .formation-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+    .formation-strip-label {
+      font-family: var(--font-display);
+      font-weight: var(--weight-black);
+      font-size: var(--text-xl);
+      letter-spacing: var(--tracking-tight);
+      text-align: center;
+      padding: var(--space-3) var(--space-4);
+      background: var(--brand);
+      color: var(--text-on-brand);
+    }
+    .formation-mini-pitch {
+      padding: var(--space-4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      background-image:
+        repeating-linear-gradient(180deg,
+          var(--pitch-turf-a) 0 24px,
+          var(--pitch-turf-b) 24px 48px);
+    }
+    .formation-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .formation-tile {
+      width: 28px; height: 28px;
+      border-radius: var(--radius-sm);
+      display: inline-flex;
+      align-items: center; justify-content: center;
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-2xs);
+      color: var(--text-inverse);
+      box-shadow: var(--shadow-sm);
+    }
+    .pos-gk-mini  { background: var(--pos-gk);  }
+    .pos-def-mini { background: var(--pos-def); }
+    .pos-mid-mini { background: var(--pos-mid); }
+    .pos-fwd-mini { background: var(--pos-fwd); }
+
+    footer { padding: var(--space-8) 0; text-align: center; }
+    footer .eyebrow { display: block; }
+
+    @media (max-width: 720px) {
+      .pitch { padding: var(--space-8) var(--space-4) var(--space-6); min-height: 0; }
+      .player-card, .bench-row .player-card { width: 100%; max-width: 168px; }
+      .bench-row { gap: var(--space-3); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ============================ PREVIEW TOOLBAR (review furniture, not the component) ============================ -->
+  <div class="preview-toolbar">
+    <div class="preview-toolbar-inner">
+      <div class="toolbar-group">
+        <span class="eyebrow">Manager</span>
+        <div class="preview-toolbar-btns" id="managerButtons">
+          <button class="btn btn-secondary is-active" data-demo-manager="me">My Team</button>
+          <button class="btn btn-secondary" data-demo-manager="richards">Micah "Big Spender" Richards</button>
+          <button class="btn btn-secondary" data-demo-manager="carragher">Jamie "The Analyst" Carragher</button>
+          <button class="btn btn-secondary" data-demo-manager="henry">Thierry "Balanced" Henry</button>
+        </div>
+      </div>
+      <div class="toolbar-divider"></div>
+      <div class="toolbar-group">
+        <span class="eyebrow">Rotation</span>
+        <div class="preview-toolbar-btns" id="stateButtons">
+          <button class="btn btn-secondary is-active" data-demo-state="before">Before</button>
+          <button class="btn btn-secondary" data-demo-state="after">After (Saka ↔ Rashford)</button>
+        </div>
+      </div>
+      <div class="toolbar-divider"></div>
+      <div class="toolbar-group">
+        <span class="eyebrow">Formation</span>
+        <div class="preview-toolbar-btns">
+          <button class="btn btn-secondary is-active" data-demo-formation="4-4-2">4-4-2</button>
+          <button class="btn btn-secondary" data-demo-formation="all">All 7 (preview-only)</button>
+        </div>
+      </div>
+      <p class="preview-toolbar-note">
+        The manager tabs switch which squad is rendered — only <em>My Team</em> shows the editable controls (formation selector, drag-to-rotate). The rotation pair reveals the same squad in two states to demonstrate the swap. The formation group previews a single formation by default; the "All 7" button is a preview-only convenience that lays out every formation at once for review.
+      </p>
+    </div>
+  </div>
+
+  <!-- ============================ THE COMPONENT ============================ -->
+  <div class="preview-stage">
+    <div class="preview-stage-inner">
+      <div class="team-block" id="teamBlock" data-manager="me" data-state="before">
+
+        <!-- -------- Head row: manager selector + budget/round meta -------- -->
+        <div class="team-head">
+          <div class="manager-tabs" role="tablist" aria-label="Manager">
+            <button class="manager-tab is-active" data-tab="me" role="tab" aria-selected="true"><span class="tab-name">My Team</span><span class="tab-role">You</span></button>
+            <button class="manager-tab" data-tab="richards" role="tab" aria-selected="false"><span class="tab-name">Micah &ldquo;Big Spender&rdquo; Richards</span><span class="tab-role">Bot</span></button>
+            <button class="manager-tab" data-tab="carragher" role="tab" aria-selected="false"><span class="tab-name">Jamie &ldquo;The Analyst&rdquo; Carragher</span><span class="tab-role">Bot</span></button>
+            <button class="manager-tab" data-tab="henry" role="tab" aria-selected="false"><span class="tab-name">Thierry &ldquo;Balanced&rdquo; Henry</span><span class="tab-role">Bot</span></button>
+          </div>
+          <div class="team-meta">
+            <div class="meta-chip">
+              <span class="lbl">Budget</span>
+              <span class="val" data-meta-budget>$1,340</span>
+            </div>
+            <div class="meta-chip">
+              <span class="lbl">Round</span>
+              <span class="val">4<span style="font-size:var(--text-xs);color:var(--text-muted);font-weight:var(--weight-medium)"> / 5</span></span>
+            </div>
+            <div class="meta-chip">
+              <span class="lbl">GW points</span>
+              <span class="val" style="color:var(--positive);">+18</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- -------- Read-only ribbon (visible only for bot managers) -------- -->
+        <div class="readonly-ribbon" role="note">
+          <span class="lock" aria-hidden="true">L</span>
+          <span>Read-only — viewing rival manager</span>
+        </div>
+
+        <!-- -------- Controls: formation selector + total points chip -------- -->
+        <div class="team-controls">
+          <div class="formation-select">
+            <span class="label">Formation</span>
+            <button class="formation-pill" id="formationPill" aria-label="Change formation">
+              <span data-formation-label>4-4-2</span>
+              <span class="caret" aria-hidden="true">▾</span>
+            </button>
+          </div>
+          <div class="total-pill">
+            <span class="lbl">Squad total</span>
+            <span class="num">128</span>
+            <span class="cap">pts · last round</span>
+          </div>
+        </div>
+
+        <!-- -------- Pitch view: 4-4-2 starting XI by role row -------- -->
+        <div class="pitch-wrap">
+          <div class="pitch" id="pitch" data-formation="4-4-2">
+
+            <!-- GK row (1) -->
+            <div class="role-row row-GK">
+              <span class="row-label">GK</span>
+              <div class="player-card" data-pitch-card data-position="GK">
+                <div class="pc-top pos-gk">
+                  <span class="pc-name">Raya</span>
+                  <span class="pc-club">ARS</span>
+                </div>
+                <span class="pc-pos">GK</span>
+                <div class="pc-body">
+                  <span class="price">$5.5m<span class="of">ed. 7</span></span>
+                  <span class="pts"><span class="num">7</span><span class="delta">+2</span></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- DEF row (4) -->
+            <div class="role-row row-DEF">
+              <span class="row-label">DEF</span>
+
+              <div class="player-card" data-pitch-card data-position="DEF">
+                <div class="pc-top pos-def"><span class="pc-name">Saliba</span><span class="pc-club">ARS</span></div>
+                <span class="pc-pos">DEF</span>
+                <div class="pc-body"><span class="price">$6.0m<span class="of">cs</span></span><span class="pts"><span class="num">9</span><span class="delta">+4</span></span></div>
+              </div>
+              <div class="player-card" data-pitch-card data-position="DEF">
+                <div class="pc-top pos-def"><span class="pc-name">James</span><span class="pc-club">CHE</span></div>
+                <span class="pc-pos">DEF</span>
+                <div class="pc-body"><span class="price">$5.5m<span class="of">a</span></span><span class="pts"><span class="num">6</span></span></div>
+              </div>
+              <div class="player-card" data-pitch-card data-position="DEF">
+                <div class="pc-top pos-def"><span class="pc-name">Van Dijk</span><span class="pc-club">LIV</span></div>
+                <span class="pc-pos">DEF</span>
+                <div class="pc-body"><span class="price">$6.5m<span class="of">cs</span></span><span class="pts"><span class="num">8</span><span class="delta">+4</span></span></div>
+              </div>
+              <div class="player-card" data-pitch-card data-position="DEF">
+                <div class="pc-top pos-def"><span class="pc-name">Cancelo</span><span class="pc-club">MUN</span></div>
+                <span class="pc-pos">DEF</span>
+                <div class="pc-body"><span class="price">$5.0m</span><span class="pts"><span class="num">4</span></span></div>
+              </div>
+            </div>
+
+            <!-- MID row (4) — captain Saka lives here -->
+            <div class="role-row row-MID">
+              <span class="row-label">MID</span>
+
+              <div class="player-card" data-pitch-card data-position="MID" id="cardSaka">
+                <div class="pc-top pos-mid"><span class="pc-name">Saka</span><span class="pc-club">ARS</span></div>
+                <span class="pc-pos">MID</span>
+                <div class="pc-body"><span class="price">$8.5m<span class="of">g+a</span></span><span class="pts"><span class="num is-captain">13</span><span class="delta">live</span></span></div>
+                <span class="pc-armband" title="Captain">C</span>
+              </div>
+              <div class="player-card" data-pitch-card data-position="MID">
+                <div class="pc-top pos-mid"><span class="pc-name">Palmer</span><span class="pc-club">CHE</span></div>
+                <span class="pc-pos">MID</span>
+                <div class="pc-body"><span class="price">$7.5m<span class="of">g+2</span></span><span class="pts"><span class="num">9</span><span class="delta">+6</span></span></div>
+              </div>
+              <div class="player-card" data-pitch-card data-position="MID">
+                <div class="pc-top pos-mid"><span class="pc-name">Rice</span><span class="pc-club">ARS</span></div>
+                <span class="pc-pos">MID</span>
+                <div class="pc-body"><span class="price">$6.5m</span><span class="pts"><span class="num">5</span></span></div>
+              </div>
+              <div class="player-card" data-pitch-card data-position="MID">
+                <div class="pc-top pos-mid"><span class="pc-name">Mac Allister</span><span class="pc-club">LIV</span></div>
+                <span class="pc-pos">MID</span>
+                <div class="pc-body"><span class="price">$6.0m<span class="of">a</span></span><span class="pts"><span class="num">6</span></span></div>
+              </div>
+            </div>
+
+            <!-- FWD row (2) -->
+            <div class="role-row row-FWD">
+              <span class="row-label">FWD</span>
+
+              <div class="player-card" data-pitch-card data-position="FWD">
+                <div class="pc-top pos-fwd"><span class="pc-name">Haaland</span><span class="pc-club">MCI</span></div>
+                <span class="pc-pos">FWD</span>
+                <div class="pc-body"><span class="price">$14.0m</span><span class="pts"><span class="num">8</span></span></div>
+              </div>
+              <div class="player-card" data-pitch-card data-position="FWD">
+                <div class="pc-top pos-fwd"><span class="pc-name">Watkins</span><span class="pc-club">AVL</span></div>
+                <span class="pc-pos">FWD</span>
+                <div class="pc-body"><span class="price">$9.0m<span class="of">g+2</span></span><span class="pts"><span class="num">11</span><span class="delta">+6</span></span></div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- -------- Bench strip (4 non-starting squad members) -------- -->
+        <div class="bench-strip">
+          <div class="bench-head">
+            <span class="title">Bench · 4 of 4</span>
+            <span class="hint demo-before">Drag a bench card onto a same-position starter to rotate</span>
+            <span class="hint demo-after">Rotated · Rashford now starting, Saka on the bench</span>
+          </div>
+          <div class="bench-row" id="bench">
+
+            <!-- Bench GK -->
+            <div class="player-card" data-bench-card draggable="true" data-position="GK">
+              <div class="pc-top pos-gk"><span class="pc-name">Henderson</span><span class="pc-club">CRY</span></div>
+              <span class="pc-pos">GK</span>
+              <div class="pc-body"><span class="price">$4.5m</span><span class="pts"><span class="num">2</span></span></div>
+            </div>
+
+            <!-- Bench DEF -->
+            <div class="player-card" data-bench-card draggable="true" data-position="DEF">
+              <div class="pc-top pos-def"><span class="pc-name">Timber</span><span class="pc-club">ARS</span></div>
+              <span class="pc-pos">DEF</span>
+              <div class="pc-body"><span class="price">$5.0m</span><span class="pts"><span class="num">2</span></span></div>
+            </div>
+
+            <!-- Bench MID — this one is the rotation swap target in "after" -->
+            <div class="player-card" data-bench-card draggable="true" data-position="MID" id="benchRashford">
+              <div class="pc-top pos-mid"><span class="pc-name">Rashford</span><span class="pc-club">MUN</span></div>
+              <span class="pc-pos">MID</span>
+              <div class="pc-body"><span class="price">$7.0m</span><span class="pts"><span class="num">8</span></span></div>
+            </div>
+
+            <!-- Bench FWD -->
+            <div class="player-card" data-bench-card draggable="true" data-position="FWD">
+              <div class="pc-top pos-fwd"><span class="pc-name">Solanke</span><span class="pc-club">TOT</span></div>
+              <span class="pc-pos">FWD</span>
+              <div class="pc-body"><span class="price">$7.0m</span><span class="pts"><span class="num">3</span></span></div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <span class="eyebrow">FantasyPL · Team Block · tokens.css is the single source of truth</span>
+  </footer>
+
+  <script>
+    // ========== Preview-only interaction. No JS dependency for the shipped component. ==========
+    (function () {
+      var mount = document.getElementById('teamBlock');
+      var bench = document.getElementById('bench');
+      var pitch = document.getElementById('pitch');
+      var managerButtons = document.querySelectorAll('[data-demo-manager]');
+      var stateButtons = document.querySelectorAll('[data-demo-state]');
+      var formationButtons = document.querySelectorAll('[data-demo-formation]');
+      var tabButtons = document.querySelectorAll('[data-tab]');
+      var metaBudget = mount.querySelector('[data-meta-budget]');
+
+      // Manager-specific meta — budget, squad total, etc.
+      // The 15-player squads are stylistically the same; we vary the budget
+      // (Richards over-spends, Henry saves), captain, and a couple of names.
+      var MANAGERS = {
+        me:        { budget: '$1,340', total: '128', captain: 'Saka' },
+        richards:  { budget: '$210',   total: '141', captain: 'Haaland' },
+        carragher: { budget: '$640',   total: '168', captain: 'Palmer' },
+        henry:     { budget: '$1,820', total: '152', captain: 'Salah' }
+      };
+
+      function setManager(manager) {
+        mount.setAttribute('data-manager', manager);
+
+        // Sync the in-component tab buttons.
+        tabButtons.forEach(function (t) {
+          var on = t.getAttribute('data-tab') === manager;
+          t.classList.toggle('is-active', on);
+          t.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+
+        // Sync the toolbar's is-active state.
+        managerButtons.forEach(function (b) {
+          b.classList.toggle('is-active', b.getAttribute('data-demo-manager') === manager);
+        });
+
+        // Update the budget chip.
+        var spec = MANAGERS[manager];
+        if (metaBudget && spec) metaBudget.textContent = spec.budget;
+      }
+
+      function setState(state) {
+        mount.setAttribute('data-state', state);
+        stateButtons.forEach(function (b) {
+          b.classList.toggle('is-active', b.getAttribute('data-demo-state') === state);
+        });
+
+        // Restore DOM to canonical "before" state if needed, then apply
+        // the after-rotation visual swap if requested. The armband moves
+        // from Saka (now on the bench) to Rashford (now starting).
+        if (state === 'before') {
+          if (window.__teamBlockPitchBefore) {
+            pitch.innerHTML = window.__teamBlockPitchBefore;
+          }
+          if (window.__teamBlockBenchBefore) {
+            bench.innerHTML = window.__teamBlockBenchBefore;
+          }
+          return;
+        }
+
+        // state === 'after' — move Saka to the bench, Rashford to the pitch,
+        // and re-assign the captain armband to Rashford (the captain
+        // designation moves with the user, not with the slot).
+        var pitchSaka = document.getElementById('cardSaka');
+        var benchRashford = document.getElementById('benchRashford');
+        if (!pitchSaka || !benchRashford) return;
+
+        // Clone Saka from the pitch and Rashford from the bench, then
+        // swap them into each other's container at the same position index.
+        var sakaClone = pitchSaka.cloneNode(true);
+        sakaClone.removeAttribute('id');
+        var rashfordClone = benchRashford.cloneNode(true);
+        rashfordClone.removeAttribute('id');
+        rashfordClone.removeAttribute('draggable');
+        // Mark them as no-longer-draggable so the after state is stable.
+        sakaClone.removeAttribute('draggable');
+
+        var sakaParent = pitchSaka.parentNode;
+        var rashfordParent = benchRashford.parentNode;
+        sakaParent.replaceChild(rashfordClone, pitchSaka);
+        rashfordParent.replaceChild(sakaClone, benchRashford);
+
+        // Re-id Rashford so a follow-up drag (or further state toggle) can
+        // find it consistently.
+        rashfordClone.id = 'pitchRashford';
+
+        // Add the captain armband to Rashford (now starting) and clear the
+        // captain styling from Saka (now on the bench) — he loses the
+        // armband AND the ×2 indicator since he's no longer doubling.
+        var sakaArm = sakaClone.querySelector('.pc-armband');
+        if (sakaArm) sakaArm.remove();
+        var sakaNum = sakaClone.querySelector('.pc-body .pts .num');
+        if (sakaNum) sakaNum.classList.remove('is-captain');
+
+        if (!rashfordClone.querySelector('.pc-armband')) {
+          var span = document.createElement('span');
+          span.className = 'pc-armband';
+          span.title = 'Captain';
+          span.textContent = 'C';
+          rashfordClone.appendChild(span);
+        }
+        // Rashford now carries captaincy — pick up the ×2 indicator.
+        var rashfordNum = rashfordClone.querySelector('.pc-body .pts .num');
+        if (rashfordNum && !rashfordNum.classList.contains('is-captain')) {
+          rashfordNum.classList.add('is-captain');
+        }
+
+        // If the bench has the now-resolved "before" snapshot baked into
+        // it, drop it — the user has clearly moved past it.
+      }
+
+      function setFormation(key) {
+        formationButtons.forEach(function (b) {
+          b.classList.toggle('is-active', b.getAttribute('data-demo-formation') === key);
+        });
+
+        if (key === 'all') {
+          // Preview-only: replace the 11-card 4-4-2 with seven compact
+          // formation diagrams showing how each of the seven formations
+          // reshuffles the same starting XI. Static render only — no
+          // interaction, the real app handles this server-side.
+          pitch.setAttribute('data-formation', 'all-seven');
+          if (!pitch.dataset.allShown) {
+            pitch.dataset.allShown = '1';
+            pitch.innerHTML = buildAllFormationsPreview();
+          }
+        } else {
+          // Restore the standard 4-4-2 view by reloading the DOM. Static mockup
+          // — simpler than diffing; acceptable for design-review only.
+          pitch.removeAttribute('data-formation');
+          delete pitch.dataset.allShown;
+          // Force a clean restore from the original markup by reloading via a
+          // dedicated hidden template. We stash it on first load.
+          if (window.__teamBlockPitchDefault) {
+            pitch.innerHTML = window.__teamBlockPitchDefault;
+          }
+        }
+      }
+
+      function buildAllFormationsPreview() {
+        var F = ['4-4-2', '4-3-3', '3-5-2', '3-4-3', '4-5-1', '5-3-2', '5-4-1'];
+        // For each formation describe DEF / MID / FWD row widths.
+        var rows = {
+          '4-4-2': { DEF: 4, MID: 4, FWD: 2 },
+          '4-3-3': { DEF: 4, MID: 3, FWD: 3 },
+          '3-5-2': { DEF: 3, MID: 5, FWD: 2 },
+          '3-4-3': { DEF: 3, MID: 4, FWD: 3 },
+          '4-5-1': { DEF: 4, MID: 5, FWD: 1 },
+          '5-3-2': { DEF: 5, MID: 3, FWD: 2 },
+          '5-4-1': { DEF: 5, MID: 4, FWD: 1 }
+        };
+        function tile(label, posClass) {
+          return '<div class="formation-tile ' + posClass + '">' + label + '</div>';
+        }
+        function tileRow(label, count, posClass) {
+          var out = '';
+          for (var i = 0; i < count; i++) out += tile(label, posClass);
+          return '<div class="formation-row" data-count="' + count + '">' + out + '</div>';
+        }
+        var head = '<div class="formation-strip-head"><span class="eyebrow" style="color:var(--text-muted)">Preview</span><span>All 7 formations · same starting XI reshuffled</span></div>';
+        var body = F.map(function (f) {
+          var r = rows[f];
+          return (
+            '<div class="formation-strip">' +
+              '<div class="formation-strip-label">' + f + '</div>' +
+              '<div class="formation-mini-pitch">' +
+                '<div class="formation-row" data-count="1">' + tile('GK', 'pos-gk-mini') + '</div>' +
+                tileRow('D', r.DEF, 'pos-def-mini') +
+                tileRow('M', r.MID, 'pos-mid-mini') +
+                tileRow('F', r.FWD, 'pos-fwd-mini') +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+        return head + '<div class="formation-grid">' + body + '</div>';
+      }
+
+      // Wire toolbar buttons.
+      managerButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setManager(btn.getAttribute('data-demo-manager'));
+        });
+      });
+      stateButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setState(btn.getAttribute('data-demo-state'));
+        });
+      });
+      formationButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setFormation(btn.getAttribute('data-demo-formation'));
+        });
+      });
+
+      // In-component tab buttons mirror the toolbar.
+      tabButtons.forEach(function (t) {
+        t.addEventListener('click', function () {
+          setManager(t.getAttribute('data-tab'));
+        });
+      });
+
+      // Formation pill is a button — clicking it cycles formations, with the
+      // bonus that the role rows would re-shuffle in a real app. The mockup
+      // only renders 4-4-2 statically, but the label updates to reflect what
+      // a real /api/squad/formation call would have set.
+      var FORMATIONS = ['4-4-2', '4-3-3', '3-5-2', '3-4-3', '4-5-1', '5-3-2', '5-4-1'];
+      var formationIdx = 0;
+      var formationPill = document.getElementById('formationPill');
+      var formationLabel = formationPill ? formationPill.querySelector('[data-formation-label]') : null;
+      if (formationPill) {
+        formationPill.addEventListener('click', function () {
+          formationIdx = (formationIdx + 1) % FORMATIONS.length;
+          if (formationLabel) formationLabel.textContent = FORMATIONS[formationIdx];
+          pitch.setAttribute('data-formation', FORMATIONS[formationIdx]);
+        });
+      }
+
+      // ========== Drag-and-drop rotation (vanilla HTML5 DnD) ==========
+      // Only meaningful for "My Team" — the CSS hides bench cards and disables
+      // pitch hover affordances for bot managers, but defensively skip here
+      // too so the demo never runs against an opponent squad.
+      var draggedBenchCard = null;
+
+      bench.addEventListener('dragstart', function (e) {
+        if (mount.getAttribute('data-manager') !== 'me') { e.preventDefault(); return; }
+        var card = e.target.closest('[data-bench-card]');
+        if (!card) return;
+        draggedBenchCard = card;
+        card.classList.add('is-dragging');
+        try { e.dataTransfer.setData('text/plain', card.dataset.position || ''); } catch (_) {}
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      bench.addEventListener('dragend', function (e) {
+        var card = e.target.closest('[data-bench-card]');
+        if (card) card.classList.remove('is-dragging');
+        // Clear all drop-zone highlights the moment dragging ends.
+        pitch.querySelectorAll('.player-card').forEach(function (p) {
+          p.classList.remove('is-drag-over');
+          p.classList.remove('is-drag-invalid');
+        });
+        draggedBenchCard = null;
+      });
+
+      function findPitchCard(target) {
+        return target.closest ? target.closest('[data-pitch-card]') : null;
+      }
+
+      pitch.addEventListener('dragover', function (e) {
+        if (!draggedBenchCard) return;
+        var p = findPitchCard(e.target);
+        if (!p) return;
+        var draggedPos = draggedBenchCard.dataset.position;
+        var targetPos = p.dataset.position;
+        if (draggedPos === targetPos) {
+          p.classList.add('is-drag-over');
+          p.classList.remove('is-drag-invalid');
+          e.dataTransfer.dropEffect = 'move';
+          e.preventDefault();
+        } else {
+          p.classList.add('is-drag-invalid');
+          p.classList.remove('is-drag-over');
+          e.dataTransfer.dropEffect = 'none';
+        }
+      });
+      // dragleave fires for every child crossed; only clear when leaving the
+      // pitch entirely (relatedTarget outside the pitch). Otherwise the
+      // highlight flickers as the cursor moves over inner card elements.
+      pitch.addEventListener('dragleave', function (e) {
+        if (e.relatedTarget && pitch.contains(e.relatedTarget)) return;
+        pitch.querySelectorAll('.player-card').forEach(function (pc) {
+          pc.classList.remove('is-drag-over');
+          pc.classList.remove('is-drag-invalid');
+        });
+      });
+      pitch.addEventListener('drop', function (e) {
+        if (!draggedBenchCard) return;
+        var p = findPitchCard(e.target);
+        if (!p) return;
+        if (draggedBenchCard.dataset.position !== p.dataset.position) {
+          e.preventDefault();
+          return;
+        }
+        e.preventDefault();
+
+        // Brief flash on the dropped-on card so the user sees the swap land,
+        // then promote to the resolved "after" state — setState will do the
+        // canonical Saka↔Rashford DOM swap and re-assign the captain armband.
+        p.classList.add('flash-swap');
+        setTimeout(function () { p.classList.remove('flash-swap'); }, 500);
+
+        setState('after');
+      });
+
+      // Initialize with default manager + state. Stash the original 4-4-2
+      // pitch markup AND bench markup so both the All-7 formations preview
+      // and the After-state rotation can be unwound back to canonical.
+      window.__teamBlockPitchDefault = pitch.innerHTML;
+      window.__teamBlockPitchBefore = pitch.innerHTML;
+      window.__teamBlockBenchBefore = bench.innerHTML;
+      setManager('me');
+      // state is already "before" by default — no need to call setState, and
+      // it would do nothing useful here anyway.
+    })();
+  </script>
+</body>
+</html>

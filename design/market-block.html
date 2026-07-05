@@ -1,0 +1,878 @@
+<!-- @dsCard group="Market" -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FantasyPL — Transfer Market Block</title>
+
+  <!-- Web fonts for the preview. Downstream apps load their own; tokens.css
+       carries robust fallbacks so the system degrades gracefully offline. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Saira+Expanded:wght@500;600;700;800&family=Hanken+Grotesk:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- The single source of truth. -->
+  <link rel="stylesheet" href="./tokens.css" />
+
+  <style>
+    /* ---- Preview-page-only presentation. Every value below is a token. ---- */
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg-base);
+      color: var(--text-secondary);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      line-height: var(--leading-normal);
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, h4 { margin: 0; color: var(--text-primary); line-height: var(--leading-tight); }
+
+    /* Reused structural devices — match the style-guide / team-block files. */
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      font-weight: var(--weight-medium);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    /* ==========  PREVIEW TOOLBAR (review furniture, not the component)  ========== */
+    .preview-toolbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: var(--space-5) var(--space-6);
+    }
+    .preview-toolbar-inner {
+      max-width: var(--content-max);
+      margin: 0 auto;
+      display: flex;
+      align-items: flex-end;
+      gap: var(--space-6);
+      flex-wrap: wrap;
+    }
+    .toolbar-group { display: flex; flex-direction: column; gap: var(--space-2); }
+    .toolbar-divider {
+      width: 1px; align-self: stretch;
+      background: var(--border-strong);
+      min-height: 40px;
+    }
+    .preview-toolbar-btns { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+    .preview-toolbar-note {
+      margin: 0;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      flex-basis: 100%;
+    }
+
+    /* ---- Buttons (same conventions as style-guide.html) ---- */
+    .btn {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--weight-semibold);
+      border-radius: var(--radius-md);
+      padding: var(--space-3) var(--space-5);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background var(--dur-fast) var(--ease-standard),
+                  border-color var(--dur-fast) var(--ease-standard),
+                  transform var(--dur-fast) var(--ease-out),
+                  box-shadow var(--dur-fast) var(--ease-standard),
+                  color var(--dur-fast) var(--ease-standard);
+      display: inline-flex; align-items: center; gap: var(--space-2);
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn-primary { background: var(--accent); color: var(--text-on-accent); box-shadow: var(--shadow-accent); }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: transparent; color: var(--brand); border-color: var(--border-strong); }
+    .btn-secondary:hover { background: var(--brand-tint); border-color: var(--brand-tint-2); }
+    .btn-secondary.is-active {
+      background: var(--brand-tint);
+      border-color: var(--brand-tint-2);
+      color: var(--brand);
+      box-shadow: inset 0 0 0 1px var(--brand-tint-2);
+    }
+    .btn-ghost { background: transparent; color: var(--brand-soft); }
+    .btn-ghost:hover { background: var(--bg-subtle); }
+    .btn[disabled] { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+    /* ==========  THE COMPONENT — transfer market panel  ========== */
+    .preview-stage { padding: var(--space-10) var(--space-6); }
+    .preview-stage-inner { max-width: var(--content-max); margin: 0 auto; }
+
+    .market-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    /* ---- Head: title + tab switcher + meta ---- */
+    .market-head {
+      padding: var(--space-5) var(--space-6);
+      display: flex;
+      align-items: center;
+      gap: var(--space-6);
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+    .market-title-block { display: flex; flex-direction: column; gap: var(--space-1); }
+    .market-title-block h2 {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-xl);
+      letter-spacing: var(--tracking-tight);
+      text-transform: uppercase;
+      color: var(--text-primary);
+    }
+    .market-title-block .sub {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+
+    /* Tab switcher — pill row, exactly the manager-tab idiom from team-block. */
+    .market-tabs {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+    }
+    .market-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: var(--space-2) var(--space-4);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--brand);
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--weight-semibold);
+      cursor: pointer;
+      transition: background var(--dur-fast) var(--ease-standard),
+                  border-color var(--dur-fast) var(--ease-standard),
+                  color var(--dur-fast) var(--ease-standard);
+      white-space: nowrap;
+    }
+    .market-tab:hover { background: var(--bg-subtle); }
+    .market-tab.is-active {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: var(--text-on-brand);
+    }
+    .market-tab .count {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      padding: 1px var(--space-2);
+      border-radius: var(--radius-pill);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      letter-spacing: var(--tracking-wide);
+    }
+    .market-tab.is-active .count {
+      background: var(--overlay-white-16);
+      color: var(--overlay-white-86);
+    }
+
+    .market-meta {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: var(--space-4);
+      flex-wrap: wrap;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    .market-meta .live-pill {
+      display: inline-flex; align-items: center; gap: var(--space-2);
+      padding: var(--space-1) var(--space-3);
+      border-radius: var(--radius-pill);
+      background: var(--positive-tint);
+      color: var(--positive);
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      font-weight: var(--weight-semibold);
+    }
+    .market-meta .live-pill .dot {
+      width: 7px; height: 7px; border-radius: var(--radius-pill);
+      background: var(--positive-strong);
+      box-shadow: 0 0 0 0 rgba(6,193,103,0.55);
+      animation: pulse-dot 1.6s var(--ease-standard) infinite;
+    }
+    @keyframes pulse-dot {
+      0%   { box-shadow: 0 0 0 0 rgba(6,193,103,0.55); }
+      70%  { box-shadow: 0 0 0 6px rgba(6,193,103,0); }
+      100% { box-shadow: 0 0 0 0 rgba(6,193,103,0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .market-meta .live-pill .dot { animation: none; }
+    }
+
+    /* ---- Table ---- */
+    .market-table-wrap {
+      padding: 0;
+      overflow-x: auto;
+    }
+    .market-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: var(--text-sm);
+    }
+    /* Head row */
+    .market-table thead th {
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      font-weight: var(--weight-medium);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: var(--space-3) var(--space-4);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    .market-table thead th.col-num   { text-align: right; }
+    .market-table thead th.col-icon  { text-align: center; width: 64px; }
+
+    /* Sortable headers — clickable, with chevron indicator. */
+    .market-table thead th.sortable {
+      cursor: pointer;
+      user-select: none;
+      transition: background var(--dur-fast) var(--ease-standard),
+                  color var(--dur-fast) var(--ease-standard);
+    }
+    .market-table thead th.sortable:hover {
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+    }
+    .market-table thead th.sortable .chev {
+      display: inline-block;
+      width: 10px;
+      margin-left: var(--space-2);
+      opacity: 0.35;
+      color: var(--brand-soft);
+      transition: opacity var(--dur-fast) var(--ease-standard),
+                  transform var(--dur-fast) var(--ease-out);
+      transform: translateY(-1px);
+    }
+    .market-table thead th.sortable.is-sorted {
+      color: var(--brand);
+    }
+    .market-table thead th.sortable.is-sorted .chev {
+      opacity: 1;
+      color: var(--accent);
+    }
+    .market-table thead th.sortable.is-sorted.is-sorted-desc .chev {
+      transform: rotate(180deg) translateY(1px);
+    }
+
+    /* Body rows */
+    .market-table tbody tr {
+      transition: background var(--flash-duration) var(--ease-flash),
+                  box-shadow var(--flash-duration) var(--ease-flash);
+    }
+    .market-table tbody tr:nth-child(odd)  { background: var(--surface); }
+    .market-table tbody tr:nth-child(even) { background: var(--surface-alt); }
+    .market-table tbody tr:hover            { background: var(--bg-subtle); }
+    .market-table tbody tr.flash-goal {
+      background: var(--positive-tint);
+      box-shadow: inset 4px 0 0 0 var(--positive-strong);
+    }
+
+    .market-table tbody td {
+      padding: var(--space-3) var(--space-4);
+      border-bottom: 1px solid var(--border-muted);
+      vertical-align: middle;
+      color: var(--text-secondary);
+    }
+    .market-table tbody tr:last-child td { border-bottom: 0; }
+
+    /* Player cell — name + club. */
+    .market-table td.col-player { min-width: 220px; }
+    .player-cell {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+    .player-cell .pos-chip {
+      width: 30px; height: 30px;
+      border-radius: var(--radius-sm);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--font-display);
+      font-weight: var(--weight-black);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wide);
+      color: var(--text-inverse);
+      flex: none;
+    }
+    .player-cell .pos-chip.pos-gk  { background: var(--pos-gk); }
+    .player-cell .pos-chip.pos-def { background: var(--pos-def); }
+    .player-cell .pos-chip.pos-mid { background: var(--pos-mid); }
+    .player-cell .pos-chip.pos-fwd { background: var(--pos-fwd); }
+
+    .player-cell .who { display: flex; flex-direction: column; gap: 1px; }
+    .player-cell .who .nm {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-sm);
+      letter-spacing: var(--tracking-tight);
+      text-transform: uppercase;
+      color: var(--text-primary);
+      line-height: var(--leading-tight);
+    }
+    .player-cell .who .cl {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wide);
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    /* Numeric cells — display tabular numerals. */
+    .market-table td.col-num {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-feature-settings: var(--num-features);
+      font-weight: var(--weight-medium);
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+    .market-table td.col-num .delta {
+      display: block;
+      font-size: var(--text-2xs);
+      color: var(--positive);
+      margin-top: 2px;
+    }
+    .market-table td.col-num .delta[hidden] { display: none; }
+    .market-table td.col-num .delta.delta-new {
+      color: var(--accent-strong);
+      font-weight: var(--weight-semibold);
+    }
+
+    /* Watchlist star — the toggle affordance. */
+    .market-table td.col-icon { text-align: center; }
+    .star-btn {
+      width: 32px; height: 32px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      color: var(--text-muted);
+      transition: background var(--dur-fast) var(--ease-standard),
+                  color var(--dur-fast) var(--ease-standard),
+                  border-color var(--dur-fast) var(--ease-standard),
+                  transform var(--dur-fast) var(--ease-out);
+    }
+    .star-btn:hover { background: var(--caution-tint); color: var(--caution); }
+    .star-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .star-btn.is-watched {
+      color: var(--caution);
+      background: var(--caution-tint);
+    }
+    .star-btn.is-watched:hover {
+      background: var(--negative-tint);
+      color: var(--negative);
+    }
+    .star-btn.is-bumping { transform: scale(1.15); }
+    .star-btn svg {
+      width: 18px; height: 18px;
+      fill: currentColor;
+    }
+
+    /* Empty state — both tabs may be empty under specific filters. */
+    .market-empty {
+      padding: var(--space-12) var(--space-6);
+      text-align: center;
+      color: var(--text-muted);
+      font-size: var(--text-sm);
+    }
+    .market-empty .em-title {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      font-size: var(--text-lg);
+      color: var(--text-secondary);
+      letter-spacing: var(--tracking-tight);
+      margin-bottom: var(--space-2);
+      text-transform: uppercase;
+    }
+    .market-empty .em-sub { font-size: var(--text-xs); }
+
+    /* Footer / hint strip */
+    .market-foot {
+      padding: var(--space-4) var(--space-6);
+      border-top: 1px solid var(--border-muted);
+      background: var(--surface-alt);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      flex-wrap: wrap;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    .market-foot .foot-stat strong {
+      font-family: var(--font-display);
+      font-weight: var(--weight-bold);
+      color: var(--text-primary);
+      letter-spacing: var(--tracking-tight);
+    }
+    .market-foot .foot-hint { color: var(--text-secondary); }
+
+    footer { padding: var(--space-8) 0; text-align: center; }
+    footer .eyebrow { display: block; }
+
+    /* ====== Standalone "live moment" panel (preview-only) ====== */
+    .moment-panel {
+      margin-top: var(--space-6);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+    .moment-head {
+      padding: var(--space-4) var(--space-6);
+      border-bottom: 1px solid var(--border-muted);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-4); flex-wrap: wrap;
+      background: var(--surface-alt);
+    }
+    .moment-head .lbl {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .moment-head .desc {
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
+      max-width: 56ch;
+    }
+    .moment-body {
+      padding: var(--space-5) var(--space-6);
+      display: flex;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .moment-body .btn-row { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+    .moment-body .meta {
+      margin-left: auto;
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .moment-body .meta strong {
+      color: var(--text-primary);
+      font-weight: var(--weight-semibold);
+    }
+
+    /* Demo helpers — preview-only freeze-frame state. */
+    .demo-before { display: inline; }
+    .demo-after  { display: none; }
+    .market-block[data-demo="after"] .demo-before { display: none; }
+    .market-block[data-demo="after"] .demo-after  { display: inline; }
+
+    @media (max-width: 720px) {
+      .market-table thead th, .market-table tbody td { padding: var(--space-2) var(--space-3); }
+      .player-cell { gap: var(--space-2); }
+      .market-title-block h2 { font-size: var(--text-lg); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ============================ PREVIEW TOOLBAR ============================ -->
+  <div class="preview-toolbar">
+    <div class="preview-toolbar-inner">
+      <div class="toolbar-group">
+        <span class="eyebrow">Demo state</span>
+        <div class="preview-toolbar-btns" id="stateButtons">
+          <button class="btn btn-secondary is-active" data-demo-state="normal">Normal</button>
+          <button class="btn btn-secondary" data-demo-state="after">After live re-sort</button>
+        </div>
+      </div>
+      <p class="preview-toolbar-note">
+        The two tabs (<em>All</em> / <em>Watchlist</em>) are a client-side filter over the same data — toggling the star adds or removes a player from the Watchlist view. Sort headers click through asc/desc; the active column shows a magenta chevron. The "After" demo captures the moment a player scores: the row flashes green and, if the table is sorted by points, visibly slides to its new position in the ranking.
+      </p>
+    </div>
+  </div>
+
+  <!-- ============================ THE COMPONENT ============================ -->
+  <div class="preview-stage">
+    <div class="preview-stage-inner">
+
+      <div class="market-block" id="marketBlock" data-demo="normal">
+
+        <!-- -------- Head row -------- -->
+        <div class="market-head">
+          <div class="market-title-block">
+            <span class="eyebrow">Transfer market · Round 4</span>
+            <h2>Players available</h2>
+            <span class="sub">Sorted to your selection. Click any column header to re-sort.</span>
+          </div>
+
+          <div class="market-tabs" role="tablist" aria-label="Market filter">
+            <button class="market-tab is-active" data-tab="all" role="tab" aria-selected="true">
+              All <span class="count" id="countAll">14</span>
+            </button>
+            <button class="market-tab" data-tab="watchlist" role="tab" aria-selected="false">
+              Watchlist <span class="count" id="countWatch">3</span>
+            </button>
+          </div>
+
+          <div class="market-meta">
+            <span class="live-pill"><span class="dot"></span> Live · sorted by points</span>
+          </div>
+        </div>
+
+        <!-- -------- Table -------- -->
+        <div class="market-table-wrap">
+          <table class="market-table" id="marketTable" aria-label="Transfer market">
+            <thead>
+              <tr>
+                <th class="sortable col-player" data-sort="name">
+                  Player <span class="chev" aria-hidden="true">▾</span>
+                </th>
+                <th class="sortable col-num" data-sort="price">
+                  Price <span class="chev" aria-hidden="true">▾</span>
+                </th>
+                <th class="sortable is-sorted is-sorted-desc col-num" data-sort="points">
+                  Points <span class="chev" aria-hidden="true">▾</span>
+                </th>
+                <th class="col-icon" aria-label="Watchlist">★</th>
+              </tr>
+            </thead>
+            <tbody id="marketBody">
+              <!-- rows injected by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- -------- Foot: meta + hint -------- -->
+        <div class="market-foot">
+          <span class="foot-stat">Showing <strong id="shownCount">14</strong> of <strong id="totalCount">14</strong> available players</span>
+          <span class="foot-hint">Stars toggle the watchlist · live events trigger a brief flash + re-sort when sorted by points</span>
+        </div>
+
+      </div>
+
+      <!-- ====== Moment panel — preview-only trigger ====== -->
+      <div class="moment-panel">
+        <div class="moment-head">
+          <span class="lbl">Preview-only</span>
+          <span class="desc">Trigger a simulated live event on a player below. The corresponding row flashes and, if points is the active sort, slides to its new rank.</span>
+        </div>
+        <div class="moment-body">
+          <div class="btn-row">
+            <button class="btn btn-primary" id="simGoal">⚽ Saka scores (FWD +4)</button>
+            <button class="btn btn-secondary" id="simGoalMid">⚽ Palmer scores (MID +5)</button>
+            <button class="btn btn-secondary" id="simGoalFwd">⚽ Watkins scores (FWD +4)</button>
+            <button class="btn btn-ghost" id="resetPts">Reset points</button>
+          </div>
+          <div class="meta">Active sort: <strong id="activeSortLabel">points · desc</strong></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <footer>
+    <span class="eyebrow">FantasyPL · Market Block · tokens.css is the single source of truth</span>
+  </footer>
+
+  <script>
+    // ==================  Data — the curated pool, NOT in the user's squad. ==================
+    // Per the brief, the All / Watchlist tabs render from a single dataset;
+    // the watchlist column is just a client-side filter over `is_watched`.
+    (function () {
+      var PLAYERS = [
+        // GK
+        { id: 'p-1',  name: 'Raya',          pos: 'GK',  club: 'ARS', price: 5.5, points: 42,  watched: false },
+        { id: 'p-2',  name: 'Alisson',       pos: 'GK',  club: 'LIV', price: 5.5, points: 38,  watched: false },
+        // DEF
+        { id: 'p-3',  name: 'Saliba',        pos: 'DEF', club: 'ARS', price: 6.0, points: 56,  watched: true  },
+        { id: 'p-4',  name: 'Van Dijk',      pos: 'DEF', club: 'LIV', price: 6.5, points: 52,  watched: false },
+        { id: 'p-5',  name: 'James',         pos: 'DEF', club: 'CHE', price: 5.5, points: 39,  watched: false },
+        { id: 'p-6',  name: 'Cancelo',       pos: 'DEF', club: 'MUN', price: 5.0, points: 31,  watched: false },
+        // MID
+        { id: 'p-7',  name: 'Saka',          pos: 'MID', club: 'ARS', price: 8.5, points: 74,  watched: true  },
+        { id: 'p-8',  name: 'Palmer',        pos: 'MID', club: 'CHE', price: 7.5, points: 81,  watched: true  },
+        { id: 'p-9',  name: 'Rice',          pos: 'MID', club: 'ARS', price: 6.5, points: 47,  watched: false },
+        { id: 'p-10', name: 'Mac Allister',  pos: 'MID', club: 'LIV', price: 6.0, points: 44,  watched: false },
+        { id: 'p-11', name: 'Bruno',         pos: 'MID', club: 'MUN', price: 7.0, points: 58,  watched: false },
+        // FWD
+        { id: 'p-12', name: 'Haaland',       pos: 'FWD', club: 'MCI', price: 14.0, points: 96, watched: false },
+        { id: 'p-13', name: 'Watkins',       pos: 'FWD', club: 'AVL', price: 9.0,  points: 64, watched: false },
+        { id: 'p-14', name: 'Solanke',       pos: 'FWD', club: 'TOT', price: 7.0,  points: 49, watched: false }
+      ];
+
+      // Mutable state — the demo mutates `points` and `watched` in place.
+      var state = {
+        tab: 'all',         // 'all' | 'watchlist'
+        sortKey: 'points',  // 'name' | 'price' | 'points'
+        sortDir: 'desc'     // 'asc' | 'desc'
+      };
+
+      // =====  Renderers  =====
+      function posClass(p) {
+        return 'pos-' + p.pos.toLowerCase();
+      }
+      function fmtPrice(n) {
+        return '$' + n.toFixed(1) + 'm';
+      }
+      function starIcon(filled) {
+        return filled
+          ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l3.09 6.26 6.91 1.0-5 4.87 1.18 6.87L12 18.27l-6.18 3.25L7 14.63 2 9.76l6.91-1.0z"/></svg>'
+          : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5l2.59 5.25 5.79.84-4.19 4.08.99 5.76L12 17.71l-5.18 2.72.99-5.76-4.19-4.08 5.79-.84zM12 2.5l-3.09 6.26-6.91 1.0 5 4.87-1.18 6.87L12 18.27l6.18 3.25L17 14.63l5-4.87-6.91-1.0z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+      }
+
+      function rowHTML(p) {
+        return '' +
+          '<tr data-id="' + p.id + '">' +
+            '<td class="col-player">' +
+              '<div class="player-cell">' +
+                '<span class="pos-chip ' + posClass(p) + '">' + p.pos + '</span>' +
+                '<span class="who">' +
+                  '<span class="nm">' + p.name + '</span>' +
+                  '<span class="cl">' + p.club + '</span>' +
+                '</span>' +
+              '</div>' +
+            '</td>' +
+            '<td class="col-num">' + fmtPrice(p.price) + '</td>' +
+            '<td class="col-num"><span class="num">' + p.points + '</span><span class="delta delta-new" hidden>+0</span></td>' +
+            '<td class="col-icon">' +
+              '<button class="star-btn ' + (p.watched ? 'is-watched' : '') + '" data-toggle-watch aria-label="' + (p.watched ? 'Remove from' : 'Add to') + ' watchlist" aria-pressed="' + (p.watched ? 'true' : 'false') + '">' +
+                starIcon(p.watched) +
+              '</button>' +
+            '</td>' +
+          '</tr>';
+      }
+
+      function emptyHTML(title, sub) {
+        return '<tr><td colspan="4"><div class="market-empty">' +
+          '<div class="em-title">' + title + '</div>' +
+          '<div class="em-sub">' + sub + '</div>' +
+          '</div></td></tr>';
+      }
+
+      function visibleRows() {
+        var list = state.tab === 'watchlist'
+          ? PLAYERS.filter(function (p) { return p.watched; })
+          : PLAYERS.slice();
+        var k = state.sortKey, dir = state.sortDir === 'asc' ? 1 : -1;
+        list.sort(function (a, b) {
+          var av = a[k], bv = b[k];
+          if (typeof av === 'string') return av.localeCompare(bv) * dir;
+          return (av - bv) * dir;
+        });
+        return list;
+      }
+
+      function render() {
+        var body = document.getElementById('marketBody');
+        var rows = visibleRows();
+        if (rows.length === 0) {
+          body.innerHTML = emptyHTML(
+            state.tab === 'watchlist' ? 'Watchlist empty' : 'No players available',
+            state.tab === 'watchlist'
+              ? 'Tap the star on any player to start tracking them.'
+              : 'The transfer market is empty for this round.'
+          );
+        } else {
+          body.innerHTML = rows.map(rowHTML).join('');
+        }
+
+        // Counts
+        document.getElementById('countAll').textContent = String(PLAYERS.length);
+        document.getElementById('countWatch').textContent = String(
+          PLAYERS.reduce(function (n, p) { return n + (p.watched ? 1 : 0); }, 0)
+        );
+        document.getElementById('shownCount').textContent = String(rows.length);
+        document.getElementById('totalCount').textContent = String(PLAYERS.length);
+
+        // Active tab
+        document.querySelectorAll('.market-tab').forEach(function (t) {
+          var on = t.getAttribute('data-tab') === state.tab;
+          t.classList.toggle('is-active', on);
+          t.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+
+        // Sort indicators
+        document.querySelectorAll('.market-table thead th.sortable').forEach(function (th) {
+          var on = th.getAttribute('data-sort') === state.sortKey;
+          th.classList.toggle('is-sorted', on);
+          th.classList.toggle('is-sorted-desc', on && state.sortDir === 'desc');
+        });
+
+        // Active-sort label in the moment panel
+        var active = document.getElementById('activeSortLabel');
+        if (active) active.textContent = state.sortKey + ' · ' + state.sortDir;
+
+        // Live pill text reflects the active sort
+        var pill = document.querySelector('.market-meta .live-pill');
+        if (pill) {
+          pill.lastChild.nodeValue = ' Live · sorted by ' + state.sortKey;
+        }
+      }
+
+      // =====  Sort + tab wiring  =====
+      document.querySelectorAll('.market-table thead th.sortable').forEach(function (th) {
+        th.addEventListener('click', function () {
+          var k = th.getAttribute('data-sort');
+          if (state.sortKey === k) {
+            state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+          } else {
+            state.sortKey = k;
+            // Default direction: numeric → desc (highest first), name → asc.
+            state.sortDir = (k === 'name') ? 'asc' : 'desc';
+          }
+          render();
+        });
+      });
+
+      document.querySelectorAll('.market-tab').forEach(function (t) {
+        t.addEventListener('click', function () {
+          state.tab = t.getAttribute('data-tab');
+          render();
+        });
+      });
+
+      // Watchlist toggle — delegated on body so re-rendered rows still work.
+      var body = document.getElementById('marketBody');
+      body.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-toggle-watch]');
+        if (!btn) return;
+        var row = btn.closest('tr');
+        var id = row && row.getAttribute('data-id');
+        if (!id) return;
+        var p = PLAYERS.find(function (x) { return x.id === id; });
+        if (!p) return;
+        p.watched = !p.watched;
+        // Tiny bump feedback
+        btn.classList.add('is-bumping');
+        setTimeout(function () { btn.classList.remove('is-bumping'); }, 180);
+        render();
+      });
+
+      // =====  Live moment: simulate a goal, flash the row, then re-sort. =====
+      function findPlayer(id) { return PLAYERS.find(function (p) { return p.id === id; }); }
+
+      function triggerGoal(playerId, delta) {
+        var p = findPlayer(playerId);
+        if (!p) return;
+        // Update points first.
+        p.points += delta;
+
+        // Make sure the row is visible regardless of current tab so the demo
+        // is unambiguous when the player isn't on the watchlist.
+        state.tab = 'all';
+
+        render();
+
+        // Re-locate the row in the freshly rendered DOM.
+        var row = body.querySelector('tr[data-id="' + playerId + '"]');
+        if (!row) return;
+
+        // Show the inline delta cell.
+        var numCell = row.querySelector('td.col-num .num');
+        var deltaEl = row.querySelector('td.col-num .delta');
+        if (numCell) numCell.textContent = String(p.points);
+        if (deltaEl) {
+          deltaEl.textContent = '+' + delta;
+          deltaEl.hidden = false;
+        }
+
+        // Apply the flash.
+        row.classList.remove('flash-goal');
+        // reflow so the animation restarts even on rapid clicks
+        void row.offsetWidth;
+        row.classList.add('flash-goal');
+        setTimeout(function () { row.classList.remove('flash-goal'); }, 520);
+        // Hide the delta after the moment lands; the next event refreshes it.
+        setTimeout(function () {
+          if (deltaEl) deltaEl.hidden = true;
+        }, 1800);
+
+        // If the active sort is points, the row's new rank is whatever the
+        // post-render render() produced. The row visually moves (or stays put)
+        // in the DOM — the flash + tinted background carries the moment
+        // regardless of whether a rank change happened.
+      }
+
+      function resetPoints() {
+        // Restore the original points (mutated during live-moment demos).
+        var originals = {
+          'p-7':  74,
+          'p-8':  81,
+          'p-13': 64
+        };
+        Object.keys(originals).forEach(function (id) {
+          var p = findPlayer(id);
+          if (p) p.points = originals[id];
+        });
+        // Don't reset demo state — let resetPoints act as a "reset the points
+        // column" affordance regardless of which freeze-frame is showing.
+        render();
+      }
+
+      document.getElementById('simGoal').addEventListener('click', function () { triggerGoal('p-7', 4); });
+      document.getElementById('simGoalMid').addEventListener('click', function () { triggerGoal('p-8', 5); });
+      document.getElementById('simGoalFwd').addEventListener('click', function () { triggerGoal('p-13', 4); });
+      document.getElementById('resetPts').addEventListener('click', resetPoints);
+
+      // Toolbar state buttons — Normal / After freeze-frame.
+      // The "After" state previews what the market looks like after a dramatic
+      // Saka goal that pushes him to #1 — reviewable in a static screenshot
+      // without re-running the live simulation. "Normal" returns to the
+      // canonical baseline (also resets the points boost).
+      var stateButtons = document.querySelectorAll('[data-demo-state]');
+      stateButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var v = btn.getAttribute('data-demo-state');
+          document.getElementById('marketBlock').setAttribute('data-demo', v);
+          if (v === 'after') {
+            captureAfterFrame();
+          } else {
+            // Resetting back to normal also unwinds any prior points mutations
+            // (the freeze frame left a boost in place).
+            resetPoints();
+          }
+          stateButtons.forEach(function (b) {
+            b.classList.toggle('is-active', b.getAttribute('data-demo-state') === v);
+          });
+        });
+      });
+
+      // Capture the after-frame: a dramatically bigger points boost so the rank
+      // change is large enough to be unmistakable in a static screenshot.
+      // Reviewers flip this via the toolbar "After live re-sort" button.
+      function captureAfterFrame() {
+        var saka = findPlayer('p-7');
+        if (saka) saka.points = Math.max(120, 128);
+        render();
+      }
+
+      // Initial render.
+      render();
+    })();
+  </script>
+</body>
+</html>

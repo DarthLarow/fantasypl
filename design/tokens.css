@@ -1,0 +1,240 @@
+/* =============================================================================
+   FantasyPL — Design Tokens
+   -----------------------------------------------------------------------------
+   The single source of truth for FantasyPL's visual identity.
+
+   Identity in one line: a light, broadcast-grade Premier League matchday.
+   Deep aubergine purple + electric magenta (PL broadcast), with the game's own
+   colour language doing the semantic work — pitch green for goals/points-up,
+   amber for the yellow card, red for the red card. Wide "Saira Expanded"
+   scorelines, humanist "Hanken Grotesk" body, a sparse mono "stadium clock".
+
+   Every other file in this plan MUST read from these custom properties.
+   No hardcoded colours or sizes anywhere downstream.
+   ========================================================================== */
+
+:root {
+  /* ---------------------------------------------------------------------------
+     1. COLOUR — BACKGROUNDS & SURFACES (light theme)
+     A cool, faintly-aubergine off-white so the purple brand feels native, not
+     pasted onto sterile grey. White cards float above it.
+     ------------------------------------------------------------------------ */
+  --bg-base:        #F5F4F8;  /* page background (cool white, faint purple tint) */
+  --bg-subtle:      #ECEAF2;  /* wells, inset panels, table zebra */
+  --surface:        #FFFFFF;  /* default card / panel */
+  --surface-alt:    #FAF9FC;  /* alternate card, hover rows */
+  --surface-sunken: #EEEAF3;  /* recessed areas (e.g. bench strip) */
+
+  /* ---------------------------------------------------------------------------
+     2. COLOUR — BRAND (Premier League aubergine)
+     Structure, headings, wordmark, navigation. Carries the identity without
+     shouting; the magenta is what shouts.
+     ------------------------------------------------------------------------ */
+  --brand:         #37003C;  /* PL aubergine — primary brand */
+  --brand-deep:    #23002A;  /* darkest, high-emphasis display headings */
+  --brand-soft:    #6B2E77;  /* softened purple — secondary structure/text */
+  --brand-glow:    #4A0F52;  /* warmer, lighter aubergine — hero gradient highlight toward magenta */
+  --brand-tint:    #EEE6F1;  /* purple wash — active nav, selected rows */
+  --brand-tint-2:  #E1D3E6;  /* stronger purple wash — borders on tinted areas */
+
+  /* ---------------------------------------------------------------------------
+     3. COLOUR — ACCENT / PRIMARY ACTION (PL electric magenta)
+     Primary buttons, the captain armband, key live emphasis. Used sparingly so
+     it always reads as "the important thing here".
+     ------------------------------------------------------------------------ */
+  --accent:        #E90052;  /* primary action + captain */
+  --accent-hover:  #C9004A;  /* pressed / hover */
+  --accent-strong: #A8003D;  /* text on light for AA contrast */
+  --accent-tint:   #FCE1EC;  /* pink wash — captain highlight, backgrounds */
+
+  /* ---------------------------------------------------------------------------
+     4. COLOUR — LIVE SEMANTICS (the game's own colour language)
+     positive = goal / points gained / connected  (pitch green)
+     caution  = yellow card / reconnecting         (amber)
+     negative = red card / points lost / disconnected (red)
+     ------------------------------------------------------------------------ */
+  --positive:        #0E9F4F;  /* points up / goal / connected (legible on white) */
+  --positive-strong: #06C167;  /* the vivid flash colour (goal pulse) */
+  --positive-tint:   #E1F6E9;  /* green wash */
+
+  --caution:         #C98200;  /* yellow-card / reconnecting (AA on white) */
+  --caution-bright:  #F2B01E;  /* the literal yellow-card chip fill */
+  --caution-tint:    #FBEFCF;  /* amber wash */
+
+  --negative:        #D81E2C;  /* red-card / points down / disconnected */
+  --negative-strong: #B00A18;  /* pressed / high emphasis */
+  --negative-tint:   #FBE1E3;  /* red wash */
+
+  /* ---------------------------------------------------------------------------
+     5. COLOUR — THE PITCH (light-theme turf)
+     Alternating pale-green mowing stripes with soft white line markings — the
+     signature background canvas. Kept desaturated to honour the light theme.
+     ------------------------------------------------------------------------ */
+  --pitch-turf-a: #E9F4EC;  /* mow stripe A */
+  --pitch-turf-b: #E1EFE6;  /* mow stripe B */
+  --pitch-line:   rgba(255, 255, 255, 0.75);  /* pitch line markings */
+  --pitch-edge:   rgba(14, 159, 79, 0.22);    /* subtle green boundary */
+
+  /* ---------------------------------------------------------------------------
+     6. COLOUR — POSITION CODING
+     The four squad positions each borrow one identity hue, so a team sheet /
+     pitch reads at a glance. This is a real UI need, mapped onto the palette.
+     ------------------------------------------------------------------------ */
+  --pos-gk:       #C98200;  --pos-gk-tint:  #FBEFCF;  /* goalkeeper — amber   */
+  --pos-def:      #6B2E77;  --pos-def-tint: #EEE6F1;  /* defender  — purple  */
+  --pos-mid:      #0E9F4F;  --pos-mid-tint: #E1F6E9;  /* midfield  — green   */
+  --pos-fwd:      #E90052;  --pos-fwd-tint: #FCE1EC;  /* forward   — magenta */
+
+  /* ---------------------------------------------------------------------------
+     7. COLOUR — TEXT
+     Near-black carries a purple undertone so it belongs to the brand family.
+     ------------------------------------------------------------------------ */
+  --text-primary:   #241028;  /* headings, key values */
+  --text-secondary: #574C60;  /* body copy */
+  --text-muted:     #877E90;  /* captions, labels, meta */
+  --text-inverse:   #FFFFFF;  /* on brand / accent fills */
+  --text-on-accent: #FFFFFF;
+  --text-on-brand:  #FFFFFF;
+  --text-link:      #A8003D;  /* accent-strong, for inline links */
+
+  /* ---------------------------------------------------------------------------
+     8. COLOUR — BORDERS & FOCUS
+     ------------------------------------------------------------------------ */
+  --border:        #E4E0EA;  /* default hairline (soft, cool) */
+  --border-strong: #CEC7D9;  /* emphasised divider / input border */
+  --border-muted:  #EFECF4;  /* faintest separation */
+  --focus-ring:    #E90052;  /* magenta focus outline (high visibility) */
+
+  /* ---------------------------------------------------------------------------
+     9. ON-DARK OVERLAYS — translucent white steps for text/fills/borders that
+     sit on top of saturated dark surfaces (the hero, brand-filled cards). A
+     fixed set of steps so every "white at N% on dark" need in this system
+     resolves to one of these instead of a one-off rgba() value.
+     ------------------------------------------------------------------------ */
+  --overlay-white-06: rgba(255, 255, 255, 0.06);  /* faint texture (hero stripe highlight) */
+  --overlay-white-08: rgba(255, 255, 255, 0.08);  /* glass-panel fill (scoreline background) */
+  --overlay-white-16: rgba(255, 255, 255, 0.16);  /* glass-panel border */
+  --overlay-white-55: rgba(255, 255, 255, 0.55);  /* muted text/meta on dark */
+  --overlay-white-72: rgba(255, 255, 255, 0.72);  /* secondary text on dark */
+  --overlay-white-86: rgba(255, 255, 255, 0.86);  /* near-primary text on dark */
+
+  /* ---------------------------------------------------------------------------
+     10. ELEVATION — shadows tinted with the brand aubergine (cool, not grey)
+     ------------------------------------------------------------------------ */
+  --shadow-sm: 0 1px 2px rgba(35, 0, 42, 0.06),
+               0 1px 1px rgba(35, 0, 42, 0.04);
+  --shadow-md: 0 4px 12px rgba(35, 0, 42, 0.08),
+               0 2px 4px rgba(35, 0, 42, 0.05);
+  --shadow-lg: 0 12px 28px rgba(35, 0, 42, 0.12),
+               0 4px 10px rgba(35, 0, 42, 0.06);
+  --shadow-accent: 0 6px 18px rgba(233, 0, 82, 0.28);  /* glow under CTA */
+
+  /* ---------------------------------------------------------------------------
+     11. TYPOGRAPHY — families per role
+     display : Saira Expanded — wide, broadcast/kit lettering (wordmark, scores)
+     body    : Hanken Grotesk — humanist grotesque, dense-data legible
+     mono    : Spline Sans Mono — the "stadium clock": minute marks & deltas only
+     ------------------------------------------------------------------------ */
+  --font-display: "Saira Expanded", "Saira", "Arial Narrow", system-ui, sans-serif;
+  --font-body:    "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono:    "Spline Sans Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+
+  /* ---------------------------------------------------------------------------
+     12. TYPOGRAPHY — scale (root 16px)
+     From micro minute-markers up to a hero scoreline.
+     ------------------------------------------------------------------------ */
+  --text-2xs:  0.6875rem;  /* 11px — minute markers, micro labels */
+  --text-xs:   0.75rem;    /* 12px — meta, chips */
+  --text-sm:   0.875rem;   /* 14px — table cells, secondary UI */
+  --text-base: 1rem;       /* 16px — body default */
+  --text-lg:   1.125rem;   /* 18px — lead paragraph, card titles */
+  --text-xl:   1.375rem;   /* 22px — section headings */
+  --text-2xl:  1.75rem;    /* 28px — panel titles */
+  --text-3xl:  2.25rem;    /* 36px — page headings */
+  --text-4xl:  3rem;       /* 48px — hero */
+  --text-5xl:  4rem;       /* 64px — big scoreline */
+  --text-6xl:  5.25rem;    /* 84px — hero scoreboard number */
+
+  /* ---------------------------------------------------------------------------
+     13. TYPOGRAPHY — weights
+     ------------------------------------------------------------------------ */
+  --weight-regular:  400;
+  --weight-medium:   500;
+  --weight-semibold: 600;
+  --weight-bold:     700;
+  --weight-black:    800;  /* display / wordmark / scores */
+
+  /* ---------------------------------------------------------------------------
+     14. TYPOGRAPHY — line-height & tracking
+     ------------------------------------------------------------------------ */
+  --leading-none:    1;
+  --leading-tight:   1.15;
+  --leading-snug:    1.3;
+  --leading-normal:  1.5;
+  --leading-relaxed: 1.65;
+
+  --tracking-tighter: -0.03em;  /* big display numerals */
+  --tracking-tight:   -0.015em; /* headings */
+  --tracking-normal:  0;
+  --tracking-wide:    0.06em;   /* eyebrows */
+  --tracking-wider:   0.14em;   /* uppercase micro-labels */
+
+  /* Tabular figures — used wherever numbers must line up (scores, prices). */
+  --num-features: "tnum" 1, "lnum" 1;
+
+  /* ---------------------------------------------------------------------------
+     15. SPACING — 4px base grid
+     ------------------------------------------------------------------------ */
+  --space-0:  0;
+  --space-1:  0.25rem;   /* 4  */
+  --space-2:  0.5rem;    /* 8  */
+  --space-3:  0.75rem;   /* 12 */
+  --space-4:  1rem;      /* 16 */
+  --space-5:  1.25rem;   /* 20 */
+  --space-6:  1.5rem;    /* 24 */
+  --space-8:  2rem;      /* 32 */
+  --space-10: 2.5rem;    /* 40 */
+  --space-12: 3rem;      /* 48 */
+  --space-16: 4rem;      /* 64 */
+  --space-20: 5rem;      /* 80 */
+
+  /* ---------------------------------------------------------------------------
+     16. RADII — rounded, card-like (deliberately NOT broadsheet zero-radius)
+     ------------------------------------------------------------------------ */
+  --radius-sm:   6px;
+  --radius-md:   10px;
+  --radius-lg:   14px;   /* default card */
+  --radius-xl:   20px;   /* hero panels */
+  --radius-pill: 999px;  /* chips, badges, the captain armband */
+
+  /* ---------------------------------------------------------------------------
+     17. MOTION — the live matchday feel
+     --flash-duration matches the brief's ~500ms live-event flash.
+     ------------------------------------------------------------------------ */
+  --flash-duration: 500ms;
+  --dur-fast:   140ms;
+  --dur-normal: 240ms;
+  --dur-slow:   480ms;
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out:      cubic-bezier(0.16, 1, 0.3, 1);   /* decisive, sporty */
+  --ease-flash:    cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* ---------------------------------------------------------------------------
+     18. LAYOUT — shared measurements
+     ------------------------------------------------------------------------ */
+  --header-height:   64px;
+  --rail-width:      340px;   /* chat / side rails */
+  --content-max:     1440px;  /* desktop-first cap */
+  --border-width:    1px;
+}
+
+/* Respect users who prefer reduced motion — downstream files should gate any
+   flash / sweep animation behind this. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --flash-duration: 1ms;
+    --dur-fast:   1ms;
+    --dur-normal: 1ms;
+    --dur-slow:   1ms;
+  }
+}
