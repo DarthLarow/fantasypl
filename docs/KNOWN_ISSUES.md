@@ -64,9 +64,11 @@ This is a deliberate deviation from `planning/PLAN.md` section 2 ("a pre-drafted
 
 Fixed with `headerClass()`/`chevClass()` helpers: the active sort column's header text turns `text-brand` and its chevron becomes a full-opacity `text-accent`, while inactive columns stay muted. Verified visually — clicking Price/Points/Player toggles which header is highlighted.
 
-### 10. Transfer market has no position filter
+### 10. ✅ FIXED — Transfer market has no position filter
 
 `frontend/components/TransferMarket.tsx` only offers the All/Watchlist tabs — there's no way to filter the list down to a single position (GK/DEF/MID/FWD).
+
+Fixed with a row of position filter chips (All positions/GK/DEF/MID/FWD) alongside the tabs, filtering `visible` by `positionFilter`. Verified visually — clicking FWD narrows the table to forwards only. This is currently local component state; #3's placeholder-click spec will need to lift it so a placeholder click can drive it externally.
 
 ### 11. Live Matches block isn't scrolled into view when a round's simulation starts
 
