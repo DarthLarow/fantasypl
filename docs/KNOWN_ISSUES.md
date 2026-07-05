@@ -154,9 +154,11 @@ Fixed in `frontend/app/page.tsx`: `handleAdvance` is now memoized, and a new eff
 
 ## Third batch (found after the first 21 were addressed)
 
-### 22. Drag-and-drop reorder doesn't work between two forwards specifically
+### 22. ✅ FIXED — Drag-and-drop reorder doesn't work between two forwards specifically
 
 Per #14's fix, dragging one starting-XI player onto another same-position starter should swap their display order. User confirms this works for DEF and MID pairs, but **not for FWD** — dragging one forward onto another has no visible effect. Since FWD rows typically have fewer starters (2-3 depending on formation) than DEF/MID, the bug is likely something specific to a short list (e.g. an off-by-one in `orderedPlayerIds` reconciliation, or the FWD row's players not being found in the base array) rather than a general drag/drop regression.
+
+**Root cause wasn't position-specific at all** — user clarified they'd released and signed a new forward right before it broke. `handleDrop`'s cosmetic-swap branch fell back to the raw (stale) `orderedPlayerIds` state once it was non-empty, instead of the freshly-reconciled `orderedIds` computed every render; a sign/release introducing a new player id made `indexOf` return -1 for that id, silently no-opping any swap involving it forever after. Fixed by always basing the swap on `orderedIds`. Verified live with the user's exact repro sequence (swap two FWDs → release one → sign+rotate a replacement → swap the new starter with the other FWD) — now works.
 
 ### 23. Live Matches block resizes as events stream in
 
