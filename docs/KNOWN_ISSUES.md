@@ -98,9 +98,13 @@ Fixed with a `roundPhase` prop threaded from `page.tsx`: a pulsing red "● LIVE
 
 Fixed with an accent-tint fill + accent border/text for clickable (own-squad) placeholders, inverting to a solid accent button on hover; read-only (bot-squad) placeholders use a plain muted surface/border-strong treatment instead. Verified visually — empty slots now stand out clearly in pink against both the pitch and bench.
 
-### 14. Can't drag-and-drop to rearrange two starting-XI players
+### 14. ✅ FIXED — Can't drag-and-drop to rearrange two starting-XI players
 
 Only bench → starter rotation is supported (drag a bench card onto a same-position starter). There's no way to drag one starting-XI player onto another starting-XI player of the same position to swap them directly.
+
+**Decided (user):** the goal is to let the user reorder which slot each starter occupies for a more "authentic" lineup (e.g. swapping two wingers' flanks) — not a new squad-composition rule.
+
+Fixed in `frontend/components/TeamBlock.tsx`: both starting and bench `PlayerCard`s are now draggable and valid drop targets symmetrically. `handleDrop` swaps same-position cards of matching starting/bench status via a new client-only `orderedPlayerIds` display order (no backend field exists for slot order, so this is purely cosmetic); a starting↔bench drop in either direction still calls the real `onRotate`. Verified via unit tests with synthetic `DragEvent`/`DataTransfer` objects and by dispatching real `DragEvent`s against the running app in a browser (native HTML5 DnD isn't triggerable via mouse-only automation).
 
 ### 15. Signing a player auto-optimizes the lineup by rating instead of filling the first empty slot
 
