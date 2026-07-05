@@ -4,6 +4,7 @@ import pytest
 
 from app.db.init_db import reset_and_seed
 from app.league.round_lifecycle import (
+    IncompleteSquad,
     SeasonComplete,
     advance_round,
     get_current_round,
@@ -134,3 +135,47 @@ def test_advance_round_raises_season_complete_after_the_final_round(db_conn):
     final = get_current_round(db_conn)
     assert final["round_index"] == total
     assert final["phase"] == "results"
+
+
+def test_advance_round_rejects_planning_to_live_round_with_an_incomplete_squad(db_conn):
+    from app.league.transfers import release_player
+
+    reset_and_seed(db_conn, rng=random.Random(1))
+
+    player_id = db_conn.execute(
+        "SELECT sp.player_id FROM squad_players sp "
+        "JOIN squads s ON s.id = sp.squad_id WHERE s.manager_id = 'default' LIMIT 1"
+    ).fetchone()["player_id"]
+    release_player(db_conn, "default", player_id)
+
+    with pytest.raises(IncompleteSquad):
+        advance_round(db_conn, rng=random.Random(2))
+
+    # The attempted advance must not have mutated anything — still planning.
+    current = get_current_round(db_conn)
+    assert current["phase"] == "planning"
+
+
+def test_advance_round_succeeds_once_the_incomplete_squad_is_topped_back_up(db_conn):
+    from app.league.transfers import release_player, sign_player
+
+    reset_and_seed(db_conn, rng=random.Random(1))
+
+    row = db_conn.execute(
+        "SELECT sp.player_id, p.position FROM squad_players sp "
+        "JOIN squads s ON s.id = sp.squad_id "
+        "JOIN players p ON p.id = sp.player_id "
+        "WHERE s.manager_id = 'default' LIMIT 1"
+    ).fetchone()
+    released_id, position = row["player_id"], row["position"]
+    release_player(db_conn, "default", released_id)
+
+    replacement_id = db_conn.execute(
+        "SELECT p.id FROM players p WHERE p.position = ? AND p.id NOT IN "
+        "(SELECT player_id FROM squad_players) LIMIT 1",
+        (position,),
+    ).fetchone()["id"]
+    sign_player(db_conn, "default", replacement_id)
+
+    result = advance_round(db_conn, rng=random.Random(2))
+    assert result["phase"] == "live_round"

@@ -131,6 +131,22 @@ def test_advance_round_returns_400_once_season_is_complete(client: TestClient):
     assert response.status_code == 400
 
 
+def test_advance_round_returns_400_when_my_squad_is_incomplete(client: TestClient):
+    owned = _owned_player(client)
+    release_response = client.post("/api/squad/release", json={"player_id": owned["id"]})
+    assert release_response.status_code == 200
+
+    response = client.post("/api/round/advance")
+    assert response.status_code == 400
+    assert "squad" in response.json()["detail"].lower()
+
+    # Nothing should have advanced — still planning, round 1.
+    round_state = client.get("/api/round").json()
+    assert round_state == {
+        "round_index": 1, "phase": "planning", "season_complete": False, "total_rounds": 5,
+    }
+
+
 def test_season_reset_starts_a_fresh_season(client: TestClient):
     for round_number in range(5):
         client.post("/api/round/advance")

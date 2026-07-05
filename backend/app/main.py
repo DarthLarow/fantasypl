@@ -19,6 +19,7 @@ from app.db.init_db import reset_and_seed
 from app.league import lineup, squad_management, transfers
 from app.league.points import compute_season_points
 from app.league.round_lifecycle import (
+    IncompleteSquad,
     SeasonComplete,
     advance_round,
     get_current_round,
@@ -142,6 +143,8 @@ def create_app() -> FastAPI:
             try:
                 result = advance_round(conn)
             except SeasonComplete as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            except IncompleteSquad as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
             if result["events"]:
                 event_bus.publish(result["round_index"], result["events"])

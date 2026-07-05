@@ -4,8 +4,11 @@ import uuid
 from datetime import datetime, timezone
 
 from .bot_manager import run_bot_planning
+from .constants import SQUAD_QUOTAS
 from .simulation import simulate_round
 from .standings import compute_round_standings
+
+TOTAL_SQUAD_SIZE = sum(SQUAD_QUOTAS.values())
 
 
 class InvalidPhaseTransition(Exception):  # noqa: N818 — plan-specified public interface name
@@ -14,6 +17,35 @@ class InvalidPhaseTransition(Exception):  # noqa: N818 — plan-specified public
 
 class SeasonComplete(Exception):  # noqa: N818 — plan-specified public interface name
     pass
+
+
+class IncompleteSquad(Exception):  # noqa: N818 — plan-specified public interface name
+    pass
+
+
+def _find_incomplete_squad(conn: sqlite3.Connection) -> str | None:
+    """Return a human-readable description of the first manager whose squad
+    is short of the full 15-player quota ("Your squad" for the human
+    manager, "<Bot name>'s squad" otherwise), or None if every manager's
+    squad is complete. A squad can only ever be *short* of quota
+    (sign_player already blocks exceeding any position's cap), so a bare
+    player-count check is equivalent to checking every position individually.
+    """
+    row = conn.execute(
+        """
+        SELECT m.name, m.is_bot
+        FROM managers m
+        JOIN squads s ON s.manager_id = m.id
+        LEFT JOIN squad_players sp ON sp.squad_id = s.id
+        GROUP BY m.id
+        HAVING COUNT(sp.id) < ?
+        LIMIT 1
+        """,
+        (TOTAL_SQUAD_SIZE,),
+    ).fetchone()
+    if row is None:
+        return None
+    return "Your squad" if not row["is_bot"] else f"{row['name']}'s squad"
 
 
 def _now() -> str:
@@ -41,6 +73,14 @@ def advance_round(conn: sqlite3.Connection, rng: random.Random | None = None) ->
 
     if current["phase"] == "planning":
         run_bot_planning(conn, rng)
+
+        incomplete_squad_desc = _find_incomplete_squad(conn)
+        if incomplete_squad_desc is not None:
+            raise IncompleteSquad(
+                f"{incomplete_squad_desc} is short of the {TOTAL_SQUAD_SIZE}-player "
+                "quota — sign a replacement before starting the round"
+            )
+
         events = simulate_round(conn, current["id"], rng)
         conn.execute("UPDATE rounds SET phase = 'live_round' WHERE id = ?", (current["id"],))
         conn.commit()
