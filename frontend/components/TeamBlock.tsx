@@ -253,55 +253,66 @@ export function TeamBlock({
         {error && <p className="text-xs text-negative">{error}</p>}
       </div>
 
-      {/* Pitch */}
-      <div className="p-6 flex flex-col gap-4 bg-pitch-turf-a">
-        {POSITION_ORDER.map((position) => {
-          const rowPlayers = starters.filter((p) => p.position === position);
-          if (rowPlayers.length === 0) return null;
-          return (
-            <div key={position} className="flex justify-center gap-3 flex-wrap">
-              {rowPlayers.map((player) => (
-                <PlayerCard
-                  key={player.id}
-                  player={player}
-                  isCaptain={player.id === squad.captain_player_id}
-                  isOwnSquad={isOwnSquad}
-                  onClick={() => handleCaptainClick(player.id)}
-                  onDragOver={(e) => handleDragOver(e, player)}
-                  onDragLeave={() => setDragOverPlayerId(null)}
-                  onDrop={(e) => handleDrop(e, player)}
-                  isDragOver={dragOverPlayerId === player.id}
-                  isDragInvalid={dragOverPlayerId === player.id && dragInvalid}
-                  onRelease={() => handleRelease(player.id)}
-                />
-              ))}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Bench */}
-      <div className="m-6 mt-0 p-4 bg-surface-sunken border border-border-muted rounded-lg">
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-xs font-semibold uppercase tracking-wide text-text-muted">Bench</span>
-          {isOwnSquad && (
-            <span className="text-xs text-brand-soft">
-              Drag a bench card onto a same-position starter to rotate
-            </span>
-          )}
+      {/* Pitch + Bench — one flush background gradient from pitch green into
+          the bench's lavender, so there's no white gap or hard seam at the
+          boundary, and the section's bottom edge is always a uniform color
+          regardless of squad/bench size (previously the bench had its own
+          margin, leaving the outer white surface showing on three sides). */}
+      <div
+        className="p-6 flex flex-col gap-6"
+        style={{
+          background:
+            "linear-gradient(180deg, var(--pitch-turf-a) 0%, var(--pitch-turf-a) 60%, var(--surface-sunken) 100%)",
+        }}
+      >
+        <div className="flex flex-col gap-4">
+          {POSITION_ORDER.map((position) => {
+            const rowPlayers = starters.filter((p) => p.position === position);
+            if (rowPlayers.length === 0) return null;
+            return (
+              <div key={position} className="flex justify-center gap-3 flex-wrap">
+                {rowPlayers.map((player) => (
+                  <PlayerCard
+                    key={player.id}
+                    player={player}
+                    isCaptain={player.id === squad.captain_player_id}
+                    isOwnSquad={isOwnSquad}
+                    onClick={() => handleCaptainClick(player.id)}
+                    onDragOver={(e) => handleDragOver(e, player)}
+                    onDragLeave={() => setDragOverPlayerId(null)}
+                    onDrop={(e) => handleDrop(e, player)}
+                    isDragOver={dragOverPlayerId === player.id}
+                    isDragInvalid={dragOverPlayerId === player.id && dragInvalid}
+                    onRelease={() => handleRelease(player.id)}
+                  />
+                ))}
+              </div>
+            );
+          })}
         </div>
-        <div className="flex gap-3 flex-wrap">
-          {bench.map((player) => (
-            <PlayerCard
-              key={player.id}
-              player={player}
-              isCaptain={false}
-              isOwnSquad={isOwnSquad}
-              draggable={isOwnSquad}
-              onDragStart={(e) => handleDragStart(e, player.id)}
-              onRelease={() => handleRelease(player.id)}
-            />
-          ))}
+
+        <div className="pt-4 border-t border-border-muted">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs font-semibold uppercase tracking-wide text-text-muted">Bench</span>
+            {isOwnSquad && (
+              <span className="text-xs text-brand-soft">
+                Drag a bench card onto a same-position starter to rotate
+              </span>
+            )}
+          </div>
+          <div className="flex gap-3 flex-wrap">
+            {bench.map((player) => (
+              <PlayerCard
+                key={player.id}
+                player={player}
+                isCaptain={false}
+                isOwnSquad={isOwnSquad}
+                draggable={isOwnSquad}
+                onDragStart={(e) => handleDragStart(e, player.id)}
+                onRelease={() => handleRelease(player.id)}
+              />
+            ))}
+          </div>
         </div>
       </div>
     </section>
