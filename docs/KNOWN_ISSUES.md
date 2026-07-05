@@ -220,9 +220,13 @@ Fixed by adding a `budgetRemaining` prop to `TransferMarket`, rendered top-right
 
 ## Fifth batch
 
-### 30. Clicking "Calculate Results" leaves the live match feed lagging behind the already-computed results
+### 30. ✅ FIXED — Clicking "Calculate Results" leaves the live match feed lagging behind the already-computed results
 
 Points/standings for a round are fully computed the instant `planning -> live_round` fires (per PLAN.md section 6), and clicking "Calculate Results" early is supposed to be safe since the result is already correct. But the *visual* live-match feed/scoreboard is paced by the SSE stream over the 30-second `PLAYBACK_SECONDS` window (`backend/app/main.py`'s `stream_round` generator, gated on each event's `minute`) — so if the user clicks "Calculate Results" before that window elapses, the match cards/event feed keep trickling in the remaining not-yet-delivered events *after* the phase has already flipped to "results", looking like the matches are still being played out even though the final score is already known. Clicking "Calculate Results" should immediately flush every remaining event for that round so match cards jump straight to their final state, in sync with the already-finalized standings.
+
+Fixed by adding `LiveRoundEventBus.fast_forward(round_index)` (`backend/app/live/event_bus.py`), called from the `/api/round/advance` route the moment a `live_round -> results` transition happens (no new events to publish for that branch, so this replaces that no-op). It pushes `published_at` a full hour into the past — comfortably more than any real `PLAYBACK_SECONDS` — so every event's due-time check (`now >= published_at + (minute/90)*PLAYBACK_SECONDS`) is immediately satisfied regardless of minute, on the very next SSE poll tick. Verified against a real running server: started a round, called "Calculate Results" immediately, then opened `/api/stream/round` — all 82 of that round's events arrived within ~3 seconds instead of trickling in over the full 30s window.
+
+### 31. Squad Heatmap: use 5 shades instead of 3 for the points color scale
 
 ### 31. Squad Heatmap: use 5 shades instead of 3 for the points color scale
 
