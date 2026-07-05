@@ -1,11 +1,18 @@
-import type { HistoryEntry, Squad, StandingsEntry } from "@/lib/types";
+import type { ManagerHistory, Squad, StandingsEntry } from "@/lib/types";
 
 interface AnalyticsPanelProps {
   squad: Squad;
   standings: StandingsEntry[];
-  history: HistoryEntry[];
+  history: ManagerHistory[];
   playerPoints: Record<string, number>;
 }
+
+const HUMAN_MANAGER_ID = "default";
+
+// Stable per-manager line colors — brand is always the human's own line;
+// the rest are assigned by manager order below, not by current rank, so a
+// manager's color never changes round to round as standings reorder.
+const LINE_COLORS = ["var(--brand)", "var(--accent)", "var(--positive)", "var(--caution)"];
 
 function bandClass(points: number | undefined): string {
   if (points === undefined) return "bg-bg-subtle border-border text-text-muted";
@@ -25,22 +32,33 @@ export function AnalyticsPanel({ squad, standings, history, playerPoints }: Anal
   const sortedPlayers = squad.players.slice().sort((a, b) => b.price - a.price);
   const sortedStandings = standings.slice().sort((a, b) => b.total_points - a.total_points);
 
-  const maxTotal = Math.max(1, ...history.map((h) => h.total_points));
+  // Human first, then bots alphabetically — a fixed order for color
+  // assignment, independent of the rank-based order standings come back in.
+  const orderedManagers = history.slice().sort((a, b) => {
+    if (a.manager_id === HUMAN_MANAGER_ID) return -1;
+    if (b.manager_id === HUMAN_MANAGER_ID) return 1;
+    return a.manager_name.localeCompare(b.manager_name);
+  });
+
+  const allEntries = history.flatMap((m) => m.entries);
+  const hasAnyData = allEntries.length > 0;
+  const maxTotal = Math.max(1, ...allEntries.map((e) => e.total_points));
+  const maxRound = Math.max(1, ...allEntries.map((e) => e.round_index));
+
   const W = 600;
   const H = 300;
   const padL = 44;
   const padR = 18;
   const padT = 18;
-  const padB = 30;
+  const padB = 34;
   const innerW = W - padL - padR;
   const innerH = H - padT - padB;
-  const points = history.map((h, i) => ({
-    x: padL + (history.length > 1 ? (i / (history.length - 1)) * innerW : innerW / 2),
-    y: padT + innerH - (h.total_points / maxTotal) * innerH,
-    value: h.total_points,
-    round: h.round_index,
-  }));
-  const polyline = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+
+  const xFor = (roundIndex: number) =>
+    padL + (maxRound > 1 ? ((roundIndex - 1) / (maxRound - 1)) * innerW : innerW / 2);
+  const yFor = (total: number) => padT + innerH - (total / maxTotal) * innerH;
+
+  const roundTicks = Array.from({ length: maxRound }, (_, i) => i + 1);
 
   return (
     <section className="bg-surface rounded-xl border border-border shadow-md overflow-hidden">
@@ -107,29 +125,101 @@ export function AnalyticsPanel({ squad, standings, history, playerPoints }: Anal
             <h3 className="font-display font-bold text-base uppercase tracking-tight text-text-primary mb-3">
               Points History
             </h3>
-            {history.length === 0 ? (
+            {!hasAnyData ? (
               <p className="text-xs text-text-muted italic">No rounds played yet.</p>
             ) : (
-              <svg
-                viewBox={`0 0 ${W} ${H}`}
-                preserveAspectRatio="none"
-                role="img"
-                aria-label="Cumulative points across rounds"
-                className="w-full h-auto"
-              >
-                <line
-                  x1={padL}
-                  y1={padT + innerH}
-                  x2={W - padR}
-                  y2={padT + innerH}
-                  stroke="var(--border)"
-                  strokeWidth={1}
-                />
-                <polyline points={polyline} fill="none" stroke="var(--brand)" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
-                {points.map((p) => (
-                  <circle key={p.round} cx={p.x} cy={p.y} r={4} fill="var(--brand)" stroke="var(--surface)" strokeWidth={2} />
-                ))}
-              </svg>
+              <>
+                <svg
+                  viewBox={`0 0 ${W} ${H}`}
+                  preserveAspectRatio="none"
+                  role="img"
+                  aria-label="Cumulative points across rounds, one line per manager"
+                  className="w-full h-auto"
+                >
+                  {/* Axes */}
+                  <line x1={padL} y1={padT} x2={padL} y2={padT + innerH} stroke="var(--border)" strokeWidth={1} />
+                  <line
+                    x1={padL}
+                    y1={padT + innerH}
+                    x2={W - padR}
+                    y2={padT + innerH}
+                    stroke="var(--border)"
+                    strokeWidth={1}
+                  />
+
+                  {/* Y-axis ticks (0 and max) */}
+                  <text x={padL - 8} y={padT + innerH} fontSize="9" fill="var(--text-muted)" textAnchor="end" dominantBaseline="middle">
+                    0
+                  </text>
+                  <text x={padL - 8} y={padT} fontSize="9" fill="var(--text-muted)" textAnchor="end" dominantBaseline="middle">
+                    {maxTotal}
+                  </text>
+                  <text
+                    x={12}
+                    y={padT + innerH / 2}
+                    fontSize="9"
+                    fill="var(--text-muted)"
+                    textAnchor="middle"
+                    transform={`rotate(-90 12 ${padT + innerH / 2})`}
+                  >
+                    Points
+                  </text>
+
+                  {/* X-axis ticks (round numbers) */}
+                  {roundTicks.map((r) => (
+                    <text
+                      key={r}
+                      x={xFor(r)}
+                      y={padT + innerH + 14}
+                      fontSize="9"
+                      fill="var(--text-muted)"
+                      textAnchor="middle"
+                    >
+                      {r}
+                    </text>
+                  ))}
+                  <text x={padL + innerW / 2} y={H - 4} fontSize="9" fill="var(--text-muted)" textAnchor="middle">
+                    Round
+                  </text>
+
+                  {orderedManagers.map((manager, index) => {
+                    const color = LINE_COLORS[index % LINE_COLORS.length];
+                    const linePoints = manager.entries.map((e) => ({
+                      x: xFor(e.round_index),
+                      y: yFor(e.total_points),
+                      round: e.round_index,
+                    }));
+                    const polyline = linePoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+                    return (
+                      <g key={manager.manager_id}>
+                        <polyline
+                          points={polyline}
+                          fill="none"
+                          stroke={color}
+                          strokeWidth={2.5}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                        {linePoints.map((p) => (
+                          <circle key={p.round} cx={p.x} cy={p.y} r={3.5} fill={color} stroke="var(--surface)" strokeWidth={1.5} />
+                        ))}
+                      </g>
+                    );
+                  })}
+                </svg>
+
+                <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2" aria-label="Chart legend">
+                  {orderedManagers.map((manager, index) => (
+                    <span key={manager.manager_id} className="inline-flex items-center gap-1.5 text-2xs font-mono text-text-secondary">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full inline-block flex-none"
+                        style={{ backgroundColor: LINE_COLORS[index % LINE_COLORS.length] }}
+                      />
+                      {manager.manager_name}
+                    </span>
+                  ))}
+                </div>
+              </>
             )}
           </div>
         </div>

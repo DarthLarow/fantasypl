@@ -109,6 +109,15 @@ export interface HistoryEntry {
   total_points: number;
 }
 
+// One manager's points-history line for the AnalyticsPanel chart — composed
+// client-side from per-manager GET /squad/history calls (see KNOWN_ISSUES.md
+// #18), not a single API response shape of its own.
+export interface ManagerHistory {
+  manager_id: string;
+  manager_name: string;
+  entries: HistoryEntry[];
+}
+
 export interface PlayerHistoryEntry {
   round_index: number;
   points: number;

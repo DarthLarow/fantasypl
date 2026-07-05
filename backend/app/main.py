@@ -338,7 +338,7 @@ def create_app() -> FastAPI:
             conn.close()
 
     @app.get("/api/squad/history")
-    def get_squad_history() -> dict:
+    def get_squad_history(manager_id: str = HUMAN_MANAGER_ID) -> dict:
         conn = get_connection()
         try:
             rows = conn.execute(
@@ -350,7 +350,7 @@ def create_app() -> FastAPI:
                 WHERE s.manager_id = ?
                 ORDER BY r.round_index ASC
                 """,
-                (HUMAN_MANAGER_ID,),
+                (manager_id,),
             ).fetchall()
             return {
                 "history": [

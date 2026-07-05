@@ -29,7 +29,7 @@ import {
 import type {
   ChatResponse,
   Fixture,
-  HistoryEntry,
+  ManagerHistory,
   PlayerSummary,
   Position,
   PositionFilter,
@@ -46,6 +46,18 @@ const HUMAN_MANAGER_ID = "default";
 // it's safe to auto-advance to results without the user clicking.
 const PLAYBACK_SECONDS_MS = 30_000;
 
+// Points History (KNOWN_ISSUES.md #18) plots every manager, not just the
+// human — GET /squad/history only returns one manager's rounds at a time, so
+// fetch each manager's history in parallel and pair it back up with their name.
+async function fetchAllHistory(managers: StandingsEntry[]): Promise<ManagerHistory[]> {
+  const results = await Promise.all(managers.map((m) => getSquadHistory(m.manager_id)));
+  return managers.map((m, i) => ({
+    manager_id: m.manager_id,
+    manager_name: m.name,
+    entries: results[i].history,
+  }));
+}
+
 export default function Home() {
   const [round, setRound] = useState<RoundState | null>(null);
   const [fixtures, setFixtures] = useState<Fixture[]>([]);
@@ -53,7 +65,7 @@ export default function Home() {
   const [squad, setSquad] = useState<Squad | null>(null);
   const [players, setPlayers] = useState<PlayerSummary[]>([]);
   const [standings, setStandings] = useState<StandingsEntry[]>([]);
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [history, setHistory] = useState<ManagerHistory[]>([]);
   const [positionFilter, setPositionFilter] = useState<PositionFilter>("ALL");
   const marketRef = useRef<HTMLDivElement>(null);
   const liveMatchesRef = useRef<HTMLDivElement>(null);
@@ -62,21 +74,21 @@ export default function Home() {
   const { events, connectionStatus, resetEvents } = useRoundStream();
 
   const loadAll = useCallback(async () => {
-    const [roundRes, fixturesRes, squadRes, playersRes, standingsRes, historyRes] = await Promise.all([
+    const [roundRes, fixturesRes, squadRes, playersRes, standingsRes] = await Promise.all([
       getRound(),
       getFixtures(),
       getSquad(HUMAN_MANAGER_ID),
       getPlayers(),
       getStandings(),
-      getSquadHistory(),
     ]);
+    const historyRes = await fetchAllHistory(standingsRes.standings);
     setRound(roundRes);
     setFixtures(fixturesRes.fixtures);
     setSelectedManagerId(HUMAN_MANAGER_ID);
     setSquad(squadRes);
     setPlayers(playersRes.players);
     setStandings(standingsRes.standings);
-    setHistory(historyRes.history);
+    setHistory(historyRes);
   }, []);
 
   useEffect(() => {
@@ -164,8 +176,11 @@ export default function Home() {
     setFixtures(fixturesRes.fixtures);
     setSquad(squadRes);
     if (roundRes.phase === "results") {
-      const [historyRes, playersRes] = await Promise.all([getSquadHistory(), getPlayers()]);
-      setHistory(historyRes.history);
+      const [historyRes, playersRes] = await Promise.all([
+        fetchAllHistory(standingsRes.standings),
+        getPlayers(),
+      ]);
+      setHistory(historyRes);
       setPlayers(playersRes.players);
     }
   }, [round, selectedManagerId, resetEvents]);

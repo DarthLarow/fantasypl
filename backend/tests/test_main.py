@@ -660,6 +660,27 @@ def test_squad_history_orders_by_round_index_ascending(client_with_squad: TestCl
     assert len(indices) == 2
 
 
+def test_squad_history_accepts_a_manager_id_for_a_bot(client_with_squad: TestClient):
+    # Points History (KNOWN_ISSUES.md #18) needs every manager's history, not
+    # just the human's, to plot a line per manager.
+    client = client_with_squad
+    client.post("/api/round/advance")  # planning -> live_round
+    client.post("/api/round/advance")  # live_round -> results
+
+    standings = client.get("/api/league/standings").json()["standings"]
+    bot = next(row for row in standings if row["is_bot"])
+
+    response = client.get("/api/squad/history", params={"manager_id": bot["manager_id"]})
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["history"]) == 1
+    assert body["history"][0]["round_index"] == 1
+    # Proves manager_id is actually respected, not silently ignored in favor
+    # of the human's own history — the bot's recorded total must match its
+    # own standings row exactly.
+    assert body["history"][0]["total_points"] == bot["total_points"]
+
+
 def test_chat_captain_trigger_sets_a_real_captain(client_with_squad: TestClient, monkeypatch):
     # Force the mock to name a real starter instead of the generic
     # "Mock Captain" placeholder, so this test can assert a real state change.

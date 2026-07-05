@@ -117,8 +117,8 @@ export async function getStandings(): Promise<{ standings: StandingsEntry[] }> {
   return request("/league/standings");
 }
 
-export async function getSquadHistory(): Promise<{ history: HistoryEntry[] }> {
-  return request("/squad/history");
+export async function getSquadHistory(managerId = "default"): Promise<{ history: HistoryEntry[] }> {
+  return request(`/squad/history?manager_id=${encodeURIComponent(managerId)}`);
 }
 
 export async function sendChatMessage(message: string): Promise<ChatResponse> {
