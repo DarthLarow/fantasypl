@@ -93,7 +93,11 @@ function PlayerCard({
           ✕
         </button>
       )}
-      <div className={`px-3 py-2 flex flex-col gap-0.5 text-text-on-brand ${POSITION_BG[player.position]}`}>
+      <div
+        className={`pr-3 py-2 flex flex-col gap-0.5 text-text-on-brand ${POSITION_BG[player.position]} ${
+          isOwnSquad && onRelease ? "pl-7" : "pl-3"
+        }`}
+      >
         <span className="font-display font-bold text-xs uppercase tracking-tight truncate" title={player.name}>
           {player.name}
         </span>
