@@ -1,0 +1,251 @@
+@import "tailwindcss";
+
+/* =============================================================================
+   FantasyPL — Design Tokens (ported from design/tokens.css, Design System plan)
+   -----------------------------------------------------------------------------
+   Identity in one line: a light, broadcast-grade Premier League matchday.
+   Deep aubergine purple + electric magenta (PL broadcast), with the game's own
+   colour language doing the semantic work — pitch green for goals/points-up,
+   amber for the yellow card, red for the red card.
+
+   Every component in this app MUST read from these custom properties.
+   No hardcoded colours or sizes anywhere downstream.
+   ========================================================================== */
+
+:root {
+  /* 1. Backgrounds & surfaces (light theme) */
+  --bg-base: #f5f4f8;
+  --bg-subtle: #eceaf2;
+  --surface: #ffffff;
+  --surface-alt: #faf9fc;
+  --surface-sunken: #eeeaf3;
+
+  /* 2. Brand (Premier League aubergine) */
+  --brand: #37003c;
+  --brand-deep: #23002a;
+  --brand-soft: #6b2e77;
+  --brand-glow: #4a0f52;
+  --brand-tint: #eee6f1;
+  --brand-tint-2: #e1d3e6;
+
+  /* 3. Accent / primary action (PL electric magenta) */
+  --accent: #e90052;
+  --accent-hover: #c9004a;
+  --accent-strong: #a8003d;
+  --accent-tint: #fce1ec;
+
+  /* 4. Live semantics */
+  --positive: #0e9f4f;
+  --positive-strong: #06c167;
+  --positive-tint: #e1f6e9;
+
+  --caution: #c98200;
+  --caution-bright: #f2b01e;
+  --caution-tint: #fbefcf;
+
+  --negative: #d81e2c;
+  --negative-strong: #b00a18;
+  --negative-tint: #fbe1e3;
+
+  /* 5. The pitch (light-theme turf) */
+  --pitch-turf-a: #e9f4ec;
+  --pitch-turf-b: #e1efe6;
+  --pitch-line: rgba(255, 255, 255, 0.75);
+  --pitch-edge: rgba(14, 159, 79, 0.22);
+
+  /* 6. Position coding */
+  --pos-gk: #c98200;
+  --pos-gk-tint: #fbefcf;
+  --pos-def: #6b2e77;
+  --pos-def-tint: #eee6f1;
+  --pos-mid: #0e9f4f;
+  --pos-mid-tint: #e1f6e9;
+  --pos-fwd: #e90052;
+  --pos-fwd-tint: #fce1ec;
+
+  /* 7. Text */
+  --text-primary: #241028;
+  --text-secondary: #574c60;
+  --text-muted: #877e90;
+  --text-inverse: #ffffff;
+  --text-on-accent: #ffffff;
+  --text-on-brand: #ffffff;
+  --text-link: #a8003d;
+
+  /* 8. Borders & focus */
+  --border: #e4e0ea;
+  --border-strong: #cec7d9;
+  --border-muted: #efecf4;
+  --focus-ring: #e90052;
+
+  /* 9. On-dark overlays */
+  --overlay-white-06: rgba(255, 255, 255, 0.06);
+  --overlay-white-08: rgba(255, 255, 255, 0.08);
+  --overlay-white-16: rgba(255, 255, 255, 0.16);
+  --overlay-white-55: rgba(255, 255, 255, 0.55);
+  --overlay-white-72: rgba(255, 255, 255, 0.72);
+  --overlay-white-86: rgba(255, 255, 255, 0.86);
+
+  /* 10. Elevation */
+  --shadow-sm: 0 1px 2px rgba(35, 0, 42, 0.06), 0 1px 1px rgba(35, 0, 42, 0.04);
+  --shadow-md: 0 4px 12px rgba(35, 0, 42, 0.08), 0 2px 4px rgba(35, 0, 42, 0.05);
+  --shadow-lg: 0 12px 28px rgba(35, 0, 42, 0.12), 0 4px 10px rgba(35, 0, 42, 0.06);
+  --shadow-accent: 0 6px 18px rgba(233, 0, 82, 0.28);
+
+  /* 11. Typography families — set by next/font/google in app/layout.tsx;
+     the variable names below are what layout.tsx defines. */
+  --font-display: "Saira Expanded", "Saira", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+
+  /* 12. Typography scale (root 16px) */
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+  --text-4xl: 3rem;
+  --text-5xl: 4rem;
+  --text-6xl: 5.25rem;
+
+  /* 13. Typography weights */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-black: 800;
+
+  /* 14. Line-height & tracking */
+  --leading-none: 1;
+  --leading-tight: 1.15;
+  --leading-snug: 1.3;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
+
+  --tracking-tighter: -0.03em;
+  --tracking-tight: -0.015em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.06em;
+  --tracking-wider: 0.14em;
+
+  --num-features: "tnum" 1, "lnum" 1;
+
+  /* 15. Spacing — 4px base grid */
+  --space-0: 0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+
+  /* 16. Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  /* 17. Motion */
+  --flash-duration: 500ms;
+  --dur-fast: 140ms;
+  --dur-normal: 240ms;
+  --dur-slow: 480ms;
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-flash: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* 18. Layout */
+  --header-height: 64px;
+  --rail-width: 340px;
+  --content-max: 1440px;
+  --border-width: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --flash-duration: 1ms;
+    --dur-fast: 1ms;
+    --dur-normal: 1ms;
+    --dur-slow: 1ms;
+  }
+}
+
+/* Tailwind v4 theme mapping — exposes the tokens above as Tailwind utility
+   classes (bg-brand, text-accent, font-display, etc.) instead of a
+   tailwind.config.ts theme object. */
+@theme inline {
+  --color-bg-base: var(--bg-base);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-surface: var(--surface);
+  --color-surface-alt: var(--surface-alt);
+  --color-surface-sunken: var(--surface-sunken);
+
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-glow: var(--brand-glow);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-tint-2: var(--brand-tint-2);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-tint: var(--accent-tint);
+
+  --color-positive: var(--positive);
+  --color-positive-strong: var(--positive-strong);
+  --color-positive-tint: var(--positive-tint);
+  --color-caution: var(--caution);
+  --color-caution-bright: var(--caution-bright);
+  --color-caution-tint: var(--caution-tint);
+  --color-negative: var(--negative);
+  --color-negative-strong: var(--negative-strong);
+  --color-negative-tint: var(--negative-tint);
+
+  --color-pitch-turf-a: var(--pitch-turf-a);
+  --color-pitch-turf-b: var(--pitch-turf-b);
+
+  --color-pos-gk: var(--pos-gk);
+  --color-pos-gk-tint: var(--pos-gk-tint);
+  --color-pos-def: var(--pos-def);
+  --color-pos-def-tint: var(--pos-def-tint);
+  --color-pos-mid: var(--pos-mid);
+  --color-pos-mid-tint: var(--pos-mid-tint);
+  --color-pos-fwd: var(--pos-fwd);
+  --color-pos-fwd-tint: var(--pos-fwd-tint);
+
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-text-inverse: var(--text-inverse);
+  --color-text-link: var(--text-link);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-border-muted: var(--border-muted);
+
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --font-mono: var(--font-mono);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-pill: var(--radius-pill);
+}
+
+body {
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
