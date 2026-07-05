@@ -1,7 +1,11 @@
+import random
+
 import pytest
 
-from app.league.lineup import compute_starting_lineup
+from app.db.init_db import reset_and_seed
+from app.league.lineup import compute_starting_lineup, persist_starting_lineup
 from app.league.models import Player
+from app.league.transfers import release_player, sign_player
 
 
 def _player(id_, position, price):
@@ -53,3 +57,34 @@ def test_higher_priced_players_preferred_within_position():
 def test_every_squad_member_has_an_entry():
     lineup = compute_starting_lineup(_squad(), "4-3-3")
     assert set(lineup) == {p.id for p in _squad()}
+
+
+def test_persist_starting_lineup_updates_db_after_a_transfer(db_conn):
+    reset_and_seed(db_conn, rng=random.Random(2))
+    manager_id = "default"
+    squad_id = db_conn.execute(
+        "SELECT id FROM squads WHERE manager_id = ?", (manager_id,)
+    ).fetchone()["id"]
+
+    owned = db_conn.execute(
+        "SELECT player_id FROM squad_players WHERE squad_id = ? AND is_starting = 1 LIMIT 1",
+        (squad_id,),
+    ).fetchone()["player_id"]
+    owned_position = db_conn.execute(
+        "SELECT position FROM players WHERE id = ?", (owned,)
+    ).fetchone()["position"]
+    free_agent = db_conn.execute(
+        "SELECT id FROM players WHERE position = ? AND id NOT IN "
+        "(SELECT player_id FROM squad_players) LIMIT 1",
+        (owned_position,),
+    ).fetchone()["id"]
+
+    release_player(db_conn, manager_id, owned)
+    sign_player(db_conn, manager_id, free_agent)
+    persist_starting_lineup(db_conn, manager_id)
+
+    starting_count = db_conn.execute(
+        "SELECT COUNT(*) AS c FROM squad_players WHERE squad_id = ? AND is_starting = 1",
+        (squad_id,),
+    ).fetchone()["c"]
+    assert starting_count == 11
