@@ -136,8 +136,10 @@ function PlaceholderCard({
       disabled={!clickable}
       aria-label={`Empty ${isStarting ? "starting" : "bench"} ${position} slot`}
       onClick={clickable ? onClick : undefined}
-      className={`w-[158px] py-6 rounded-lg border-2 border-dashed border-overlay-white-16 flex flex-col items-center justify-center gap-1 text-text-on-brand/70 transition-colors ${
-        clickable ? "cursor-pointer hover:border-text-on-brand hover:text-text-on-brand" : "cursor-default"
+      className={`w-[158px] py-6 rounded-lg border-2 border-dashed flex flex-col items-center justify-center gap-1 transition-colors ${
+        clickable
+          ? "bg-accent-tint border-accent text-accent cursor-pointer hover:bg-accent hover:text-text-on-accent"
+          : "bg-surface border-border-strong text-text-muted cursor-default"
       }`}
     >
       <span className="font-display font-black text-2xl leading-none">+</span>
