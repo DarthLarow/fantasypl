@@ -26,9 +26,11 @@ Neither the starting-XI pitch rows nor the bench strip in `TeamBlock.tsx` reserv
 
 **Fix spec:** each empty slot renders as a clickable placeholder card. Clicking one scrolls the page to the Transfer Market. If the placeholder was a **starting-XI** slot (not bench), clicking it also activates the market's position filter (#10) for that slot's position, so the user lands on a pre-filtered list of signable candidates for exactly the position they need to fill. Depends on #10 existing first.
 
-### 4. Chat composer textarea doesn't grow with content
+### 4. ✅ FIXED — Chat composer textarea didn't grow with content
 
-`frontend/components/ChatPanel.tsx` — the `<textarea rows={1} ...>` never resizes as the user types multiple lines; text overflows/scrolls inside a fixed-height box instead of the input growing (per `design/chat-panel.html`'s auto-growing composer intent).
+`frontend/components/ChatPanel.tsx` — the `<textarea rows={1} ...>` never resized as the user typed multiple lines; text overflowed/scrolled inside a fixed-height box instead of the input growing (per `design/chat-panel.html`'s auto-growing composer intent).
+
+Fixed with a `useEffect` that resets height to `auto` then sets it to `scrollHeight` on every input change, capped at `max-h-[120px]` with `overflow-y-auto` beyond that. Verified visually.
 
 ### 5. Match simulation can generate assists with no corresponding goal
 
