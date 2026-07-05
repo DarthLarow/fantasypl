@@ -211,3 +211,79 @@ def test_round_fixtures_endpoint_lists_current_round_matches(client: TestClient)
     for fixture in body["fixtures"]:
         assert "club_a" in fixture
         assert "club_b" in fixture
+
+
+def test_players_endpoint_lists_all_ninety_with_availability_relative_to_my_squad(client: TestClient):
+    response = client.get("/api/players")
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["players"]) == 90
+
+    my_squad_ids = {
+        p["id"] for p in client.get("/api/squad", params={"manager_id": "default"}).json()["players"]
+    }
+    for player in body["players"]:
+        assert player["is_available"] == (player["id"] not in my_squad_ids)
+
+    sample = body["players"][0]
+    assert set(sample) == {
+        "id", "name", "position", "club", "price", "skill_rating",
+        "season_points", "is_available", "is_watched",
+    }
+
+
+def test_players_endpoint_season_points_are_zero_before_any_round_completes(client: TestClient):
+    response = client.get("/api/players")
+    assert all(p["season_points"] == 0.0 for p in response.json()["players"])
+
+
+def test_players_endpoint_is_watched_false_before_anything_is_watched(client: TestClient):
+    response = client.get("/api/players")
+    assert all(p["is_watched"] is False for p in response.json()["players"])
+
+
+def test_player_history_empty_before_any_round_completes(client: TestClient):
+    any_player = client.get("/api/players").json()["players"][0]
+    response = client.get(f"/api/players/{any_player['id']}/history")
+    assert response.status_code == 200
+    assert response.json() == {"history": []}
+
+
+def test_player_history_unknown_player_returns_404(client: TestClient):
+    response = client.get("/api/players/not-a-real-id/history")
+    assert response.status_code == 404
+
+
+def test_player_history_orders_by_round_index_ascending(tmp_path, monkeypatch):
+    import sqlite3
+    import uuid
+
+    from fastapi.testclient import TestClient as _TestClient
+
+    db_file = tmp_path / "player_history_test.db"
+    monkeypatch.setenv("FINALLY_DB_PATH", str(db_file))
+    from app.main import create_app
+
+    with _TestClient(create_app()) as test_client:
+        any_player = test_client.get("/api/players").json()["players"][0]
+
+        conn = sqlite3.connect(db_file)
+        for round_index, points in [(1, 6.0), (2, 2.0), (3, 9.0)]:
+            round_id = str(uuid.uuid4())
+            conn.execute(
+                "INSERT INTO rounds (id, round_index, phase, started_at) VALUES (?, ?, 'results', 'now')",
+                (round_id, round_index),
+            )
+            conn.execute(
+                "INSERT INTO round_events (id, round_id, player_id, event_type, points, minute, occurred_at) "
+                "VALUES (?, ?, ?, 'goal', ?, 1, 'now')",
+                (str(uuid.uuid4()), round_id, any_player["id"], points),
+            )
+        conn.commit()
+        conn.close()
+
+        response = test_client.get(f"/api/players/{any_player['id']}/history")
+        assert response.status_code == 200
+        history = response.json()["history"]
+        assert [h["round_index"] for h in history] == [1, 2, 3]
+        assert [h["points"] for h in history] == [6.0, 2.0, 9.0]

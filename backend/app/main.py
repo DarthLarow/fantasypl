@@ -9,6 +9,7 @@ from fastapi.responses import StreamingResponse
 
 from app.db.connection import get_connection
 from app.db.init_db import reset_and_seed
+from app.league.points import compute_season_points
 from app.league.round_lifecycle import (
     SeasonComplete,
     advance_round,
@@ -160,6 +161,72 @@ def create_app() -> FastAPI:
                 (current["round_index"],),
             ).fetchall()
             return {"fixtures": [{"club_a": r["club_a"], "club_b": r["club_b"]} for r in rows]}
+        finally:
+            conn.close()
+
+    @app.get("/api/players")
+    def get_players() -> dict:
+        conn = get_connection()
+        try:
+            my_squad_ids = {
+                row["player_id"]
+                for row in conn.execute(
+                    """
+                    SELECT sp.player_id FROM squad_players sp
+                    JOIN squads s ON s.id = sp.squad_id
+                    WHERE s.manager_id = 'default'
+                    """
+                ).fetchall()
+            }
+            watched_ids = {
+                row["player_id"] for row in conn.execute("SELECT player_id FROM watchlist").fetchall()
+            }
+            season_points = compute_season_points(conn)
+
+            rows = conn.execute("SELECT * FROM players").fetchall()
+            return {
+                "players": [
+                    {
+                        "id": row["id"],
+                        "name": row["name"],
+                        "position": row["position"],
+                        "club": row["club"],
+                        "price": row["price"],
+                        "skill_rating": row["skill_rating"],
+                        "season_points": season_points.get(row["id"], 0.0),
+                        "is_available": row["id"] not in my_squad_ids,
+                        "is_watched": row["id"] in watched_ids,
+                    }
+                    for row in rows
+                ]
+            }
+        finally:
+            conn.close()
+
+    @app.get("/api/players/{player_id}/history")
+    def get_player_history(player_id: str) -> dict:
+        conn = get_connection()
+        try:
+            exists = conn.execute("SELECT 1 FROM players WHERE id = ?", (player_id,)).fetchone()
+            if exists is None:
+                raise HTTPException(status_code=404, detail="Player not found")
+
+            rows = conn.execute(
+                """
+                SELECT r.round_index AS round_index, SUM(re.points) AS points
+                FROM round_events re
+                JOIN rounds r ON r.id = re.round_id
+                WHERE re.player_id = ? AND r.phase = 'results'
+                GROUP BY r.round_index
+                ORDER BY r.round_index ASC
+                """,
+                (player_id,),
+            ).fetchall()
+            return {
+                "history": [
+                    {"round_index": row["round_index"], "points": row["points"]} for row in rows
+                ]
+            }
         finally:
             conn.close()
 
