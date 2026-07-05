@@ -183,3 +183,25 @@ Summing every tile's points value in the Squad Heatmap does not equal that manag
 **Root cause (confirmed via investigation, three compounding factors)**: (1) the heatmap's per-player points come from `season_points` — a flat, global `SUM(points)` per player (`backend/app/league/points.py`) with no captain multiplier — while `backend/app/league/standings.py` doubles the captain's points when accumulating `total_points`; (2) the heatmap includes bench players, while `standings.py` only counts starters each round; (3) once any transfer happens, exact reconciliation is architecturally impossible — `total_points` permanently bakes in points from players since transferred out, and there's no historical squad snapshot to recompute "what this manager's roster looked like in round N" after the fact.
 
 Discussed with the user: rather than force an equivalence the schema can't actually guarantee (factor 3 alone makes it structurally unreachable after any transfer), added an info icon/tooltip on the "Squad Heatmap" heading in `frontend/components/AnalyticsPanel.tsx` clarifying that these are each player's personal points, and that the manager's actual total depends on the starting lineup and captain chosen each round. Verified live: hovering the icon shows the tooltip text correctly.
+
+---
+
+## Fourth batch (found after the first 25 were addressed)
+
+### 26. Squad Heatmap: revise tile sizing/coloring to price-driven size + vivid points-based color
+
+Per user request, revise `frontend/components/AnalyticsPanel.tsx`'s heatmap encoding from the #24 fix: tile **size** should scale with player **price** instead of points (currently `tierRowSpan()` scales to points-relative-to-squad-max); tile **color** should stay driven by points, but as a vivid 3-way scale — lowest scorer in the squad → most vivid red, a mid-range scorer → vivid yellow, the top scorer → vivid green — rather than the current fixed absolute point thresholds (`>=8` / `>=4` / else) using muted "tint" background classes.
+
+### 27. Manager tab list reorders as points change — should stay in a fixed order
+
+`frontend/components/TeamBlock.tsx`'s manager-selector tabs (My Team + 3 bots) are driven by the `managers` prop, which is the rank-sorted `standings` array — so the tab order visibly shuffles round to round as total points change. User wants a fixed, stable order instead: the human manager ("My Team") always first, then the three bots in a stable order that never changes with standings.
+
+### 28. Round can be started without a captain selected
+
+`POST /api/round/advance`'s `planning -> live_round` validation currently checks squad size (15 players) but not that a captain is set. A round can start with `captain_player_id` still `null`, silently losing the captain-doubling bonus for that round with no warning to the user.
+
+### 29. Duplicate the budget-remaining readout in the Transfer Market panel
+
+Budget remaining is currently only shown in the header (`HeaderSeasonControl`). User wants it also shown in the Transfer Market panel's top-right corner, so budget is visible while browsing/signing players without looking back up at the header.
+
+Also picking up **#20** (captain badge still clipped to about a quarter of the icon, logged in the second batch, not yet fixed) as part of this pass since the user re-reported it.
