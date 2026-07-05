@@ -106,11 +106,13 @@ Only bench → starter rotation is supported (drag a bench card onto a same-posi
 
 Fixed in `frontend/components/TeamBlock.tsx`: both starting and bench `PlayerCard`s are now draggable and valid drop targets symmetrically. `handleDrop` swaps same-position cards of matching starting/bench status via a new client-only `orderedPlayerIds` display order (no backend field exists for slot order, so this is purely cosmetic); a starting↔bench drop in either direction still calls the real `onRotate`. Verified via unit tests with synthetic `DragEvent`/`DataTransfer` objects and by dispatching real `DragEvent`s against the running app in a browser (native HTML5 DnD isn't triggerable via mouse-only automation).
 
-### 15. Signing a player auto-optimizes the lineup by rating instead of filling the first empty slot
+### 15. ✅ FIXED — Signing a player auto-optimizes the lineup by rating instead of filling the first empty slot
 
 `backend/app/league/lineup.py`'s `persist_starting_lineup`/`compute_starting_lineup` re-picks the best-rated/priced players to start for each position on every squad change, including a plain sign. Signing a new player with a higher rating than an existing starter of the same position bumps that existing starter to the bench — even though the user didn't ask for that swap.
 
 **Fix spec:** for the human manager's signs specifically, a newly-signed player should go into the first empty slot of their position — a starting slot if one is open, otherwise the bench — without ever displacing an already-placed starter, regardless of relative rating/price. (Bots may keep the existing best-lineup optimization for their own squads, since that's the intended behavior of their drafting heuristics.)
+
+Fixed with a new `lineup.promote_if_slot_open()`, used by `POST /api/squad/sign` and the chat "transfers" flow instead of `persist_starting_lineup`. Release/formation/rotate/bot transfers are unaffected. Verified visually — filled all 4 DEF starting slots with cheap defenders, then signed the priciest available DEF and confirmed he landed on the bench with the 4 existing starters untouched.
 
 ### 16. No scroll-to-block when clicking "Calculate Results"
 
