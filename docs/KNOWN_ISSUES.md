@@ -58,9 +58,11 @@ This is a deliberate deviation from `planning/PLAN.md` section 2 ("a pre-drafted
 
 **Fix after #3** (squad placeholders) — once every slot has a placeholder card, an empty squad is just 15 placeholders and needs no separate empty-state UI.
 
-### 9. No visual indicator of which market column is currently sorted
+### 9. ✅ FIXED — No visual indicator of which market column is currently sorted
 
 `frontend/components/TransferMarket.tsx` (~line 92, `chev()`) — every column's sort chevron renders with the same `opacity-60` regardless of whether that column is the active sort key; there's no distinct styling (per `design/market-block.html`'s `.is-sorted` treatment) marking the currently-active sort column.
+
+Fixed with `headerClass()`/`chevClass()` helpers: the active sort column's header text turns `text-brand` and its chevron becomes a full-opacity `text-accent`, while inactive columns stay muted. Verified visually — clicking Price/Points/Player toggles which header is highlighted.
 
 ### 10. Transfer market has no position filter
 
