@@ -215,3 +215,15 @@ Fixed in `backend/app/league/round_lifecycle.py`: a new `_find_manager_without_c
 Budget remaining is currently only shown in the header (`HeaderSeasonControl`). User wants it also shown in the Transfer Market panel's top-right corner, so budget is visible while browsing/signing players without looking back up at the header.
 
 Fixed by adding a `budgetRemaining` prop to `TransferMarket`, rendered top-right of its header row, wired from the same `humanBudget` value `page.tsx` already computed for the header. Verified live.
+
+---
+
+## Fifth batch
+
+### 30. Clicking "Calculate Results" leaves the live match feed lagging behind the already-computed results
+
+Points/standings for a round are fully computed the instant `planning -> live_round` fires (per PLAN.md section 6), and clicking "Calculate Results" early is supposed to be safe since the result is already correct. But the *visual* live-match feed/scoreboard is paced by the SSE stream over the 30-second `PLAYBACK_SECONDS` window (`backend/app/main.py`'s `stream_round` generator, gated on each event's `minute`) — so if the user clicks "Calculate Results" before that window elapses, the match cards/event feed keep trickling in the remaining not-yet-delivered events *after* the phase has already flipped to "results", looking like the matches are still being played out even though the final score is already known. Clicking "Calculate Results" should immediately flush every remaining event for that round so match cards jump straight to their final state, in sync with the already-finalized standings.
+
+### 31. Squad Heatmap: use 5 shades instead of 3 for the points color scale
+
+Per user request, refine the vivid 3-color points scale from #26 into 5 shades for finer gradation: top performer → vivid green, good-but-not-top → light green, average → yellow, below-average-but-not-worst → light red, worst → red.
