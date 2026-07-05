@@ -8,9 +8,11 @@ Bugs found during manual testing of the packaged app (post Docker/Scripts/E2E pl
 
 ---
 
-### 1. Release button ("✕") overlaps the player's name on squad cards
+### 1. ✅ FIXED — Release button ("✕") overlapped the player's name on squad cards
 
-`frontend/components/TeamBlock.tsx` — the release button is `absolute top-1 left-1` over the card, but the name/club header `<div className="px-3 py-2 ...">` starts flush at the top of the card with no reserved space for it, so the badge sits on top of the first few characters of the player's name.
+`frontend/components/TeamBlock.tsx` — the release button was `absolute top-1 left-1` over the card, but the name/club header `<div className="px-3 py-2 ...">` started flush at the top of the card with no reserved space for it, so the badge sat on top of the first few characters of the player's name.
+
+Fixed by reserving `pl-7` on the header whenever the release button renders (`isOwnSquad && onRelease`), `pl-3` otherwise. Verified visually.
 
 ### 2. Can start a round with an incomplete squad
 
