@@ -123,8 +123,24 @@ def build_system_prompt(context: dict) -> str:
         "Analyze the manager's squad composition, formation balance, and points "
         "performance. Suggest transfers and captain choices with reasoning. "
         "Execute transfers/captain/formation changes when the user asks or agrees. "
-        "Be concise and data-driven. Always respond with valid structured JSON "
-        "matching the required schema.",
+        "Be concise and data-driven.",
+        "",
+        "You MUST respond with ONLY raw JSON (no markdown code fences, no "
+        "commentary before or after) matching EXACTLY this shape — use these "
+        "exact key names, do not invent your own structure:",
+        "{",
+        '  "message": "<your conversational reply as a string>",',
+        '  "transfers": [{"player_out_name": "<exact squad player name>", '
+        '"player_in_name": "<exact available player name>"}],',
+        '  "rotations": [{"player_in_name": "<exact benched squad player name>", '
+        '"player_out_name": "<exact starting squad player name>"}],',
+        '  "captain_name": "<exact squad player name>" or null,',
+        '  "formation": "<one of the formation strings listed below>" or null',
+        "}",
+        "transfers/rotations are empty arrays [] when no change is suggested; "
+        "captain_name/formation are null when not being changed. Use player "
+        "names EXACTLY as they appear in the roster/available-players lists "
+        "below — do not abbreviate, translate, or alter them.",
         "",
         f"Budget remaining: {context['budget_remaining']:.2f}",
         f"Formation: {context['formation']}",

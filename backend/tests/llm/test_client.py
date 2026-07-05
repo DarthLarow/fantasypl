@@ -1,4 +1,4 @@
-from app.llm.client import call_llm
+from app.llm.client import _parse_content, call_llm
 from app.llm.schema import ChatResponse
 
 
@@ -42,3 +42,25 @@ def test_mock_fallback_echoes_message(monkeypatch):
     assert response.rotations == []
     assert response.captain_name is None
     assert response.formation is None
+
+
+def test_parse_content_strips_json_code_fence():
+    # Confirmed empirically: with a large squad-context system prompt, the
+    # real gateway's model wraps its JSON reply in a markdown code fence
+    # despite being told to respond with raw JSON only.
+    fenced = '```json\n{"message": "hi", "transfers": []}\n```'
+    assert _parse_content(fenced) == '{"message": "hi", "transfers": []}'
+
+
+def test_parse_content_strips_plain_code_fence():
+    fenced = '```\n{"message": "hi"}\n```'
+    assert _parse_content(fenced) == '{"message": "hi"}'
+
+
+def test_parse_content_strips_think_block_and_code_fence_together():
+    raw = '<think>reasoning...</think>```json\n{"message": "hi"}\n```'
+    assert _parse_content(raw) == '{"message": "hi"}'
+
+
+def test_parse_content_passes_through_plain_json_unchanged():
+    assert _parse_content('{"message": "hi"}') == '{"message": "hi"}'

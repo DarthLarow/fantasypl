@@ -32,7 +32,18 @@ def _parse_content(raw: str) -> str:
     # empirically via scripts/smoke_test_llm.py, not documented anywhere.
     if "</think>" in raw:
         raw = raw.split("</think>", 1)[1]
-    return raw.strip()
+    raw = raw.strip()
+
+    # The model frequently wraps its JSON in a markdown code fence
+    # (```json ... ``` or plain ``` ... ```) despite being asked for raw
+    # JSON — confirmed empirically against real chat requests with a full
+    # squad-context system prompt. Strip the fence before parsing.
+    if raw.startswith("```"):
+        raw = raw.removeprefix("```json").removeprefix("```")
+        raw = raw.removesuffix("```")
+        raw = raw.strip()
+
+    return raw
 
 
 def call_llm(messages: list[dict[str, str]]) -> ChatResponse:
