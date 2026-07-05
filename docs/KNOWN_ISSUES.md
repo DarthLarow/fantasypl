@@ -92,9 +92,11 @@ Fixed in `frontend/app/page.tsx`'s `handleAdvance()`: on a `planning → live_ro
 
 Fixed with a `roundPhase` prop threaded from `page.tsx`: a pulsing red "● LIVE" badge while `phase === "live_round"`, a muted "FT" badge once `phase === "results"`, no badge during `planning`. Verified visually through a full round cycle.
 
-### 13. Empty-slot placeholder cards are barely visible
+### 13. ✅ FIXED — Empty-slot placeholder cards are barely visible
 
 `frontend/components/TeamBlock.tsx`'s `PlaceholderCard` (added in #3) blends into the pitch/bench background — the dashed border and muted "+ / POSITION slot" text don't stand out enough for the user to notice an empty slot at a glance. Needs a more distinct color treatment.
+
+Fixed with an accent-tint fill + accent border/text for clickable (own-squad) placeholders, inverting to a solid accent button on hover; read-only (bot-squad) placeholders use a plain muted surface/border-strong treatment instead. Verified visually — empty slots now stand out clearly in pink against both the pitch and bench.
 
 ### 14. Can't drag-and-drop to rearrange two starting-XI players
 
