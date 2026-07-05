@@ -114,9 +114,11 @@ Fixed in `frontend/components/TeamBlock.tsx`: both starting and bench `PlayerCar
 
 Fixed with a new `lineup.promote_if_slot_open()`, used by `POST /api/squad/sign` and the chat "transfers" flow instead of `persist_starting_lineup`. Release/formation/rotate/bot transfers are unaffected. Verified visually — filled all 4 DEF starting slots with cheap defenders, then signed the priciest available DEF and confirmed he landed on the bench with the 4 existing starters untouched.
 
-### 16. No scroll-to-block when clicking "Calculate Results"
+### 16. ✅ FIXED — No scroll-to-block when clicking "Calculate Results"
 
 Same category of issue as #11, but for the `live_round → results` transition: clicking "Calculate Results" should scroll to the standings/stats block the same way starting a round should scroll to Live Matches.
+
+Fixed in `frontend/app/page.tsx`'s `handleAdvance()`: also scrolls the Analytics block into view on a `live_round → results` transition, sharing the same code path as the `#21` auto-advance timer. Verified via runtime instrumentation and an instant-scroll check that it lands exactly on the Analytics/standings/points-history block.
 
 ### 17. Season-complete flow jumps straight to "Reset Season" without showing the normal stage button first
 
