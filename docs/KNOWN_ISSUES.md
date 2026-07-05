@@ -86,9 +86,11 @@ Fixed in `frontend/app/page.tsx`'s `handleAdvance()`: on a `planning → live_ro
 
 ## Second batch (found after the first 11 were fixed)
 
-### 12. No indicator of which matches are live vs. already finished
+### 12. ✅ FIXED — No indicator of which matches are live vs. already finished
 
 `frontend/components/LiveMatches.tsx`'s match cards show a running score but nothing distinguishes a match still in progress from one that has reached full-time — every card looks the same throughout the whole live-round window and after.
+
+Fixed with a `roundPhase` prop threaded from `page.tsx`: a pulsing red "● LIVE" badge while `phase === "live_round"`, a muted "FT" badge once `phase === "results"`, no badge during `planning`. Verified visually through a full round cycle.
 
 ### 13. Empty-slot placeholder cards are barely visible
 
