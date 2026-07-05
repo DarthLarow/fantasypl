@@ -82,6 +82,8 @@ Fixed in `frontend/app/page.tsx`'s `handleAdvance()`: on a `planning → live_ro
 
 **🔄 Reopened:** manual user testing after this fix reports the scroll still doesn't happen in practice when starting a round. The automated verification above only proved the JS call fires correctly in an environment where the smooth-scroll animation itself couldn't be observed — it did not rule out a real bug. Needs re-investigation with real, foregrounded-browser manual testing before re-closing.
 
+**Still broken (confirmed again):** user re-tested after the #16/#21 work — the `live_round` start-of-match scroll still does not happen in a real browser, while the analogous `#16` results scroll (added in the same `handleAdvance()`) *does* work correctly. Since both scrolls share the same code shape (`ref.current?.scrollIntoView(...)` called before `advanceRound()` resolves), the fact that only the Live Matches one fails points at something specific to that transition/target — worth comparing the two call sites directly rather than assuming the same root cause.
+
 ---
 
 ## Second batch (found after the first 11 were fixed)
@@ -147,3 +149,23 @@ Fixed with `table-fixed` and an explicit width on every column except Player (wh
 Per user request: the round should still advance to results if the user manually clicks "Calculate Results" at any time, but it should *also* auto-advance once the 30-second live playback window has actually finished, so a user who just watches doesn't have to remember to click through.
 
 Fixed in `frontend/app/page.tsx`: `handleAdvance` is now memoized, and a new effect starts a 30-second timer (`PLAYBACK_SECONDS_MS`, mirroring backend's `PLAYBACK_SECONDS`) whenever the round enters `live_round`, calling the same `handleAdvance` the button uses. Manually clicking still works immediately. Verified end-to-end: started a round, touched nothing for the full window, and it auto-advanced to Results with points recorded.
+
+---
+
+## Third batch (found after the first 21 were addressed)
+
+### 22. Drag-and-drop reorder doesn't work between two forwards specifically
+
+Per #14's fix, dragging one starting-XI player onto another same-position starter should swap their display order. User confirms this works for DEF and MID pairs, but **not for FWD** — dragging one forward onto another has no visible effect. Since FWD rows typically have fewer starters (2-3 depending on formation) than DEF/MID, the bug is likely something specific to a short list (e.g. an off-by-one in `orderedPlayerIds` reconciliation, or the FWD row's players not being found in the base array) rather than a general drag/drop regression.
+
+### 23. Live Matches block resizes as events stream in
+
+`frontend/components/LiveMatches.tsx`'s event feed (`<ul className="... max-h-[420px] overflow-y-auto">`) grows in height as more events arrive up to its max-height cap, causing the whole block (and everything below it) to shift down during the live window instead of staying a fixed size from the moment the round goes live.
+
+### 24. Squad Heatmap tiles truncate names and only have 3 size tiers, distorting proportions
+
+`frontend/components/AnalyticsPanel.tsx`'s `tierRowSpan()` only produces 3 discrete tile sizes (`row-span-3`/`row-span-2`/`row-span-1`) regardless of how many distinct point totals exist in the squad, so tiles that should look proportionally very different in value end up the same size — and within a tile, `truncate` on the player-name span cuts off longer names entirely instead of wrapping. Consider allowing the name to wrap onto 2 lines, and revisit the sizing tiers so area more faithfully reflects each player's points.
+
+### 25. Squad Heatmap's player point sum doesn't match the manager's total in the standings table
+
+Summing every tile's points value in the Squad Heatmap does not equal that manager's `total_points` shown in the League Standings table. Needs investigation before deciding on a fix — the most likely explanation is that `total_points` is a running sum across all completed rounds including points earned by players who have since been transferred out of the squad (and are no longer in the heatmap, which only reflects the *current* roster), while captain doubling might also not be reflected consistently in the heatmap's per-player values. Confirm the actual cause before changing either the heatmap or the standings calculation.
