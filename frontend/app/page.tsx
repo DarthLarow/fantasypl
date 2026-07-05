@@ -8,6 +8,7 @@ import { AnalyticsPanel } from "@/components/AnalyticsPanel";
 import { TransferMarket } from "@/components/TransferMarket";
 import { ChatPanel } from "@/components/ChatPanel";
 import { useRoundStream } from "@/hooks/useRoundStream";
+import { useScrollOnPhaseTransition } from "@/hooks/useScrollOnPhaseTransition";
 import {
   advanceRound,
   getFixtures,
@@ -72,6 +73,7 @@ export default function Home() {
   const analyticsRef = useRef<HTMLDivElement>(null);
 
   const { events, connectionStatus, resetEvents } = useRoundStream();
+  useScrollOnPhaseTransition(round?.phase, liveMatchesRef, analyticsRef);
 
   const loadAll = useCallback(async () => {
     const [roundRes, fixturesRes, squadRes, playersRes, standingsRes] = await Promise.all([
@@ -149,20 +151,11 @@ export default function Home() {
   const handleAdvance = useCallback(async () => {
     // planning -> live_round is the only transition that starts a new live
     // simulation — clear the previous round's leftover events (stale scores
-    // and feed entries) as early as possible, before this round's events
-    // start arriving over the already-open SSE connection. Scroll to the
-    // Live Matches block right away too, before advanceRound() resolves and
-    // events start streaming in, so the user is already looking at the
-    // right place when the "match" kicks off. Likewise, live_round ->
-    // results is the transition that finalizes standings/history — scroll to
-    // the Analytics block right away so the user sees the updated table.
+    // and feed entries) before this round's events start arriving over the
+    // already-open SSE connection. Scroll-on-transition itself is handled by
+    // useScrollOnPhaseTransition, keyed off the committed `round.phase`
+    // rather than fired here pre-emptively (see KNOWN_ISSUES.md #11).
     const startingNewLiveRound = round?.phase === "planning";
-    const finishingLiveRound = round?.phase === "live_round";
-    if (startingNewLiveRound) {
-      liveMatchesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    } else if (finishingLiveRound) {
-      analyticsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
     await advanceRound();
     if (startingNewLiveRound) resetEvents();
     const [roundRes, standingsRes, fixturesRes, squadRes] = await Promise.all([
