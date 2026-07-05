@@ -120,9 +120,11 @@ Same category of issue as #11, but for the `live_round → results` transition: 
 
 Fixed in `frontend/app/page.tsx`'s `handleAdvance()`: also scrolls the Analytics block into view on a `live_round → results` transition, sharing the same code path as the `#21` auto-advance timer. Verified via runtime instrumentation and an instant-scroll check that it lands exactly on the Analytics/standings/points-history block.
 
-### 17. Season-complete flow jumps straight to "Reset Season" without showing the normal stage button first
+### 17. ⏭️ SKIPPED (deferred) — Season-complete flow jumps straight to "Reset Season" without showing the normal stage button first
 
 The header's contextual action button should still show the correct current-stage action (e.g. the final round's own button) before flipping over to "Reset Season" once the season is actually complete, rather than appearing to skip straight to the reset state.
+
+**Decided (user):** skipped for now — the auto-advance-to-results fix (#21) likely changes this flow enough that the original complaint may no longer apply once revisited. Re-evaluate after other fixes settle rather than guessing at scope now.
 
 ### 18. Points History chart only plots the human manager, with no axis labels
 
