@@ -1,0 +1,59 @@
+# Known Issues
+
+Bugs found during manual testing of the packaged app (post Docker/Scripts/E2E plan). Not yet fixed — logged here for triage/prioritization before work starts.
+
+## Fix order dependency
+
+**#10 (market position filter) → #3 (squad placeholders) → #8 (empty human squad).** #3's placeholder-click behavior activates a market position filter, so #10 needs to exist first. #8 becomes straightforward once #3's placeholders exist (an "empty squad" is just every slot showing its placeholder), so do it last of the three.
+
+---
+
+### 1. Release button ("✕") overlaps the player's name on squad cards
+
+`frontend/components/TeamBlock.tsx` — the release button is `absolute top-1 left-1` over the card, but the name/club header `<div className="px-3 py-2 ...">` starts flush at the top of the card with no reserved space for it, so the badge sits on top of the first few characters of the player's name.
+
+### 2. Can start a round with an incomplete squad
+
+`backend/app/league/round_lifecycle.py`'s `advance_round()` has no check that a squad still has all 15 players (or meets formation quotas) before allowing `planning → live_round`. After releasing a player without signing a replacement, the round can still be advanced.
+
+### 3. No placeholder left when a player is released from the squad
+
+Neither the starting-XI pitch rows nor the bench strip in `TeamBlock.tsx` reserve a slot for a removed player — the list is a plain `flex-wrap` over `squad.players` filtered by position/`is_starting`, so releasing someone just reflows the remaining cards instead of leaving a visible empty slot.
+
+**Fix spec:** each empty slot renders as a clickable placeholder card. Clicking one scrolls the page to the Transfer Market. If the placeholder was a **starting-XI** slot (not bench), clicking it also activates the market's position filter (#10) for that slot's position, so the user lands on a pre-filtered list of signable candidates for exactly the position they need to fill. Depends on #10 existing first.
+
+### 4. Chat composer textarea doesn't grow with content
+
+`frontend/components/ChatPanel.tsx` — the `<textarea rows={1} ...>` never resizes as the user types multiple lines; text overflows/scrolls inside a fixed-height box instead of the input growing (per `design/chat-panel.html`'s auto-growing composer intent).
+
+### 5. Match simulation can generate assists with no corresponding goal
+
+`backend/app/league/simulation.py` — goals (line ~82) and assists (line ~91) are drawn as two **independent** Poisson processes per player, with no constraint tying assist counts to actual goals scored by the same club in that match. A club (or the whole match) can end up with assist events but zero goal events.
+
+### 6. Live match scores and event feed don't reset between round simulations
+
+`frontend/hooks/useRoundStream.ts` accumulates `events` in one array for the lifetime of the page (`setEvents((prev) => [...prev, parsed])`, never cleared), and `LiveMatches`' running score is derived from that same ever-growing array. Starting a new round's live simulation doesn't clear prior events, so old goals/cards keep counting toward the new round's scoreline and the event feed.
+
+### 7. Bench container collapses awkwardly when empty
+
+`frontend/components/TeamBlock.tsx` (~line 280, the bench `<div className="m-6 mt-0 p-4 ...">` wrapping the "Drag a bench card onto a same-position starter to rotate" strip) shrinks to fit when there are no bench players, leaving an ugly empty white gap in its parent container instead of holding a consistent minimum height/placeholder state.
+
+### 8. Fresh start / season reset shows a pre-drafted squad instead of an empty one
+
+**Decided:** only the three bot managers get auto-drafted on fresh start / season reset, same as today. The **human manager's squad starts empty** — no pre-draft, no auto-fill; the user builds it themselves via the market.
+
+This is a deliberate deviation from `planning/PLAN.md` section 2 ("a pre-drafted starting squad of 15 players... so the screen is never empty") — that line now applies to the bots only, not to "My Team." Update `PLAN.md` section 2 (and any seed/draft code comments referencing "every manager including the human") to reflect this when implementing.
+
+**Fix after #3** (squad placeholders) — once every slot has a placeholder card, an empty squad is just 15 placeholders and needs no separate empty-state UI.
+
+### 9. No visual indicator of which market column is currently sorted
+
+`frontend/components/TransferMarket.tsx` (~line 92, `chev()`) — every column's sort chevron renders with the same `opacity-60` regardless of whether that column is the active sort key; there's no distinct styling (per `design/market-block.html`'s `.is-sorted` treatment) marking the currently-active sort column.
+
+### 10. Transfer market has no position filter
+
+`frontend/components/TransferMarket.tsx` only offers the All/Watchlist tabs — there's no way to filter the list down to a single position (GK/DEF/MID/FWD).
+
+### 11. Live Matches block isn't scrolled into view when a round's simulation starts
+
+Clicking "Start Round" doesn't scroll the page to the Live Matches section before events begin streaming in — the user has to manually scroll down to see anything happening.
