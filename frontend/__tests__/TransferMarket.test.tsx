@@ -7,6 +7,7 @@ const players: PlayerSummary[] = [
   { id: "p1", name: "Cheap Player", position: "MID", club: "Chelsea", price: 500, skill_rating: 70, season_points: 20, is_available: true, is_watched: false },
   { id: "p2", name: "Pricey Player", position: "MID", club: "Arsenal", price: 1200, skill_rating: 90, season_points: 5, is_available: true, is_watched: true },
   { id: "p3", name: "Owned Player", position: "MID", club: "Liverpool", price: 800, skill_rating: 80, season_points: 15, is_available: false, is_watched: false },
+  { id: "p4", name: "Keeper Player", position: "GK", club: "Everton", price: 400, skill_rating: 60, season_points: 8, is_available: true, is_watched: false },
 ];
 
 describe("TransferMarket", () => {
@@ -38,5 +39,19 @@ describe("TransferMarket", () => {
     await userEvent.click(screen.getByLabelText(/watch cheap player/i));
     expect(onWatch).toHaveBeenCalledWith("p1");
     expect(onUnwatch).not.toHaveBeenCalled();
+  });
+
+  it("filtering by position narrows the list to that position only", async () => {
+    render(<TransferMarket players={players} onSign={jest.fn()} onWatch={jest.fn()} onUnwatch={jest.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: /^gk$/i }));
+    expect(screen.getByText("Keeper Player")).toBeInTheDocument();
+    expect(screen.queryByText("Cheap Player")).not.toBeInTheDocument();
+  });
+
+  it("the All position filter is active by default and shows every position", () => {
+    render(<TransferMarket players={players} onSign={jest.fn()} onWatch={jest.fn()} onUnwatch={jest.fn()} />);
+    expect(screen.getByRole("button", { name: /^all positions$/i })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Cheap Player")).toBeInTheDocument();
+    expect(screen.getByText("Keeper Player")).toBeInTheDocument();
   });
 });

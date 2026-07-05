@@ -13,6 +13,7 @@ interface TransferMarketProps {
 type Tab = "all" | "watchlist";
 type SortKey = "name" | "price" | "season_points";
 type SortDir = "asc" | "desc";
+type PositionFilter = "ALL" | Position;
 
 const POSITION_BG: Record<Position, string> = {
   GK: "bg-pos-gk",
@@ -21,8 +22,11 @@ const POSITION_BG: Record<Position, string> = {
   FWD: "bg-pos-fwd",
 };
 
+const POSITION_FILTERS: PositionFilter[] = ["ALL", "GK", "DEF", "MID", "FWD"];
+
 export function TransferMarket({ players, onSign, onWatch, onUnwatch }: TransferMarketProps) {
   const [tab, setTab] = useState<Tab>("all");
+  const [positionFilter, setPositionFilter] = useState<PositionFilter>("ALL");
   const [sortKey, setSortKey] = useState<SortKey>("season_points");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +59,7 @@ export function TransferMarket({ players, onSign, onWatch, onUnwatch }: Transfer
 
   const available = players.filter((p) => p.is_available);
   const visible = (tab === "watchlist" ? available.filter((p) => p.is_watched) : available)
+    .filter((p) => positionFilter === "ALL" || p.position === positionFilter)
     .slice()
     .sort((a, b) => {
       const dir = sortDir === "asc" ? 1 : -1;
@@ -136,6 +141,26 @@ export function TransferMarket({ players, onSign, onWatch, onUnwatch }: Transfer
               {available.filter((p) => p.is_watched).length}
             </span>
           </button>
+        </div>
+        <div className="flex gap-1.5" role="group" aria-label="Position filter">
+          {POSITION_FILTERS.map((position) => {
+            const isActive = positionFilter === position;
+            return (
+              <button
+                key={position}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setPositionFilter(position)}
+                className={`px-3 py-1 rounded-md text-xs font-semibold border transition-colors ${
+                  isActive
+                    ? "bg-brand border-brand text-text-on-brand"
+                    : "border-border-strong text-text-secondary hover:bg-bg-subtle"
+                }`}
+              >
+                {position === "ALL" ? "All positions" : position}
+              </button>
+            );
+          })}
         </div>
         {error && <p className="text-xs text-negative">{error}</p>}
       </div>
