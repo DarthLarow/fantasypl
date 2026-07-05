@@ -96,10 +96,21 @@ export function ChatPanel({ onSend }: ChatPanelProps) {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const historyEndRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     historyEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, loading]);
+
+  useEffect(() => {
+    // Auto-grow with content up to the max-height cap below (design/chat-panel.html's
+    // composer never scrolls internally until it hits that cap) — reset to "auto"
+    // first so shrinking (e.g. after send clears the input) is picked up too.
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [input]);
 
   const handleSend = async () => {
     const text = input.trim();
@@ -187,13 +198,14 @@ export function ChatPanel({ onSend }: ChatPanelProps) {
       <div className="border-t border-border p-3">
         <div className="flex items-end gap-2 bg-surface-alt border border-border-strong rounded-lg px-3 py-2 focus-within:border-accent">
           <textarea
+            ref={textareaRef}
             rows={1}
             value={input}
             disabled={loading}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Ask FantasyPL — transfers, captain, squad shape…"
-            className="flex-1 resize-none bg-transparent outline-none text-sm text-text-primary placeholder:text-text-muted disabled:cursor-not-allowed"
+            className="flex-1 resize-none bg-transparent outline-none text-sm text-text-primary placeholder:text-text-muted disabled:cursor-not-allowed max-h-[120px] overflow-y-auto"
           />
           <button
             type="button"
