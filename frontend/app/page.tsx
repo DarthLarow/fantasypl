@@ -40,6 +40,12 @@ import type {
 
 const HUMAN_MANAGER_ID = "default";
 
+// Must match backend/app/main.py's PLAYBACK_SECONDS — the fixed window the
+// backend paces a live round's events over. Once that long has passed since
+// the round went live, every event is guaranteed to have been delivered, so
+// it's safe to auto-advance to results without the user clicking.
+const PLAYBACK_SECONDS_MS = 30_000;
+
 export default function Home() {
   const [round, setRound] = useState<RoundState | null>(null);
   const [fixtures, setFixtures] = useState<Fixture[]>([]);
@@ -127,7 +133,7 @@ export default function Home() {
     setPlayers(playersRes.players);
   };
 
-  const handleAdvance = async () => {
+  const handleAdvance = useCallback(async () => {
     // planning -> live_round is the only transition that starts a new live
     // simulation — clear the previous round's leftover events (stale scores
     // and feed entries) as early as possible, before this round's events
@@ -156,7 +162,23 @@ export default function Home() {
       setHistory(historyRes.history);
       setPlayers(playersRes.players);
     }
-  };
+  }, [round, selectedManagerId, resetEvents]);
+
+  useEffect(() => {
+    // Auto-advance live_round -> results once the backend's own playback
+    // window has fully elapsed, so a user who just watches the match doesn't
+    // have to remember to click "Calculate Results" themselves — clicking it
+    // manually (to skip ahead) still works at any time and just cancels this
+    // timer via the phase change on the next render.
+    if (round?.phase !== "live_round") return;
+    const timer = setTimeout(() => {
+      handleAdvance().catch(() => {
+        // Best-effort: on failure the user can still click "Calculate
+        // Results" manually — nothing else to do here.
+      });
+    }, PLAYBACK_SECONDS_MS);
+    return () => clearTimeout(timer);
+  }, [round?.phase, handleAdvance]);
 
   const handleEmptySlotClick = (position: Position, isStarting: boolean) => {
     if (isStarting) setPositionFilter(position);
