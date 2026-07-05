@@ -639,3 +639,29 @@ def test_chat_plain_message_returns_no_actions(client: TestClient):
     assert body["rotations"] == []
     assert body["captain_player_id"] is None or isinstance(body["captain_player_id"], str)
     assert body["errors"] == []
+
+
+def test_serves_static_frontend_when_static_dir_exists(tmp_path, monkeypatch):
+    static_dir = tmp_path / "static"
+    static_dir.mkdir()
+    (static_dir / "index.html").write_text("<html><body>FantasyPL</body></html>")
+
+    monkeypatch.setattr("app.main._STATIC_DIR", static_dir)
+    from app.main import create_app
+
+    client = TestClient(create_app())
+
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "FantasyPL" in response.text
+
+    # API routes must still work — the static mount must not shadow them.
+    health = client.get("/api/health")
+    assert health.status_code == 200
+
+
+def test_api_routes_work_without_a_static_dir(client: TestClient):
+    # The shared `client` fixture never creates a `static/` dir — this
+    # confirms create_app() doesn't crash when it's absent (local dev mode).
+    response = client.get("/api/health")
+    assert response.status_code == 200

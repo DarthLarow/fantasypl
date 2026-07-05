@@ -5,10 +5,12 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app.db import chat_repository
@@ -27,6 +29,7 @@ from app.live.event_bus import event_bus
 from app.llm import context as llm_context
 from app.llm.client import call_llm
 
+_STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 HUMAN_MANAGER_ID = "default"
 
 
@@ -512,6 +515,9 @@ def create_app() -> FastAPI:
                 await asyncio.sleep(SSE_POLL_INTERVAL_SECONDS)
 
         return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+    if _STATIC_DIR.exists():
+        app.mount("/", StaticFiles(directory=str(_STATIC_DIR), html=True), name="static")
 
     return app
 
