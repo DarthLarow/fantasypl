@@ -1,9 +1,10 @@
-import type { Fixture, PlayerSummary, RoundEvent } from "@/lib/types";
+import type { Fixture, PlayerSummary, RoundEvent, RoundState } from "@/lib/types";
 
 interface LiveMatchesProps {
   fixtures: Fixture[];
   events: RoundEvent[];
   players: PlayerSummary[];
+  roundPhase: RoundState["phase"];
 }
 
 const EVENT_LABEL: Record<RoundEvent["event_type"], string> = {
@@ -40,7 +41,7 @@ function scoreFor(fixture: Fixture, events: RoundEvent[], players: PlayerSummary
   return { home, away };
 }
 
-export function LiveMatches({ fixtures, events, players }: LiveMatchesProps) {
+export function LiveMatches({ fixtures, events, players, roundPhase }: LiveMatchesProps) {
   const feed = events.slice().reverse();
 
   return (
@@ -72,6 +73,19 @@ export function LiveMatches({ fixtures, events, players }: LiveMatchesProps) {
                     {fixture.club_b}
                   </span>
                 </div>
+                {roundPhase === "live_round" && (
+                  <div className="flex items-center justify-center gap-1.5 pb-3">
+                    <span className="w-1.5 h-1.5 rounded-full bg-negative pulse-dot" />
+                    <span className="font-mono text-2xs font-bold uppercase tracking-wider text-negative">Live</span>
+                  </div>
+                )}
+                {roundPhase === "results" && (
+                  <div className="flex items-center justify-center pb-3">
+                    <span className="font-mono text-2xs font-bold uppercase tracking-wider text-text-muted bg-bg-subtle rounded-full px-2 py-0.5">
+                      FT
+                    </span>
+                  </div>
+                )}
               </article>
             );
           })}

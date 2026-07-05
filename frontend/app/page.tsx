@@ -220,7 +220,7 @@ export default function Home() {
           />
 
           <div ref={liveMatchesRef}>
-            <LiveMatches fixtures={fixtures} events={events} players={players} />
+            <LiveMatches fixtures={fixtures} events={events} players={players} roundPhase={round.phase} />
           </div>
           <AnalyticsPanel squad={squad} standings={standings} history={history} playerPoints={playerPoints} />
 
