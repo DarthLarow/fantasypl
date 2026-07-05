@@ -166,9 +166,11 @@ Per #14's fix, dragging one starting-XI player onto another same-position starte
 
 Fixed by wrapping both the empty-state placeholder and the populated list in one `h-[420px] overflow-y-auto` container instead of `max-h` on just the `<ul>` — the block is always exactly 420px regardless of event count. Verified the rendered height is exactly 420px via direct DOM measurement.
 
-### 24. Squad Heatmap tiles truncate names and only have 3 size tiers, distorting proportions
+### 24. ✅ FIXED — Squad Heatmap tiles truncate names and only have 3 size tiers, distorting proportions
 
 `frontend/components/AnalyticsPanel.tsx`'s `tierRowSpan()` only produces 3 discrete tile sizes (`row-span-3`/`row-span-2`/`row-span-1`) regardless of how many distinct point totals exist in the squad, so tiles that should look proportionally very different in value end up the same size — and within a tile, `truncate` on the player-name span cuts off longer names entirely instead of wrapping. Consider allowing the name to wrap onto 2 lines, and revisit the sizing tiers so area more faithfully reflects each player's points.
+
+**Root cause**: `tierRowSpan()` was keyed off price-sorted RANK (a fixed 3-way split of the squad list), not the player's actual points value — unrelated to what the tile's color already encoded. Fixed by scaling tile size to `points / maxSquadPoints` across 5 tiers (`row-span-5` → `row-span-1`), and swapping the name span's `truncate` for `line-clamp-2` so longer names wrap instead of being cut off. Verified live: signed a full squad, played through a round for varied points (0-8), and confirmed via DOM measurement that the top scorer's tile (8 pts) rendered at 372px vs 68px for 0-point players, with a long name ("Giorgi Mamardashvili") wrapping onto 2 lines.
 
 ### 25. Squad Heatmap's player point sum doesn't match the manager's total in the standings table
 
