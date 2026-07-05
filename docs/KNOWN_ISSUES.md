@@ -74,7 +74,7 @@ Fixed with `headerClass()`/`chevClass()` helpers: the active sort column's heade
 
 Fixed with a row of position filter chips (All positions/GK/DEF/MID/FWD) alongside the tabs, filtering `visible` by `positionFilter`. Verified visually — clicking FWD narrows the table to forwards only. This was later lifted from local component state into a controlled prop as part of #3, so a starting-XI placeholder click can drive it externally.
 
-### 11. ✅ FIXED — Live Matches block isn't scrolled into view when a round's simulation starts
+### 11. ⚠️ Live Matches block isn't scrolled into view when a round's simulation starts (needs real-browser reconfirmation)
 
 Clicking "Start Round" doesn't scroll the page to the Live Matches section before events begin streaming in — the user has to manually scroll down to see anything happening.
 
@@ -83,6 +83,10 @@ Fixed in `frontend/app/page.tsx`'s `handleAdvance()`: on a `planning → live_ro
 **🔄 Reopened:** manual user testing after this fix reports the scroll still doesn't happen in practice when starting a round. The automated verification above only proved the JS call fires correctly in an environment where the smooth-scroll animation itself couldn't be observed — it did not rule out a real bug. Needs re-investigation with real, foregrounded-browser manual testing before re-closing.
 
 **Still broken (confirmed again):** user re-tested after the #16/#21 work — the `live_round` start-of-match scroll still does not happen in a real browser, while the analogous `#16` results scroll (added in the same `handleAdvance()`) *does* work correctly. Since both scrolls share the same code shape (`ref.current?.scrollIntoView(...)` called before `advanceRound()` resolves), the fact that only the Live Matches one fails points at something specific to that transition/target — worth comparing the two call sites directly rather than assuming the same root cause.
+
+**Third attempt — structural fix, not yet reconfirmed live by the user:** direct code comparison of the two call sites found no asymmetry (identical ref pattern, both wrapper divs always mounted, no phase-conditional remounts, no sticky/height-changing ancestor). What both calls shared, though, was firing *before* `await advanceRound()` — i.e. against the still pre-transition DOM, synchronously with the same reflow that transition itself is about to cause (new phase badges appearing, connection status changes, etc.), a genuine race regardless of which specific asymmetry (if any) tips it over in practice. Rewrote the scroll trigger as a new `frontend/hooks/useScrollOnPhaseTransition.ts`, keyed off the *committed* `round.phase` in a `useEffect` (mirroring `useRoundStream`'s existing hook pattern) instead of firing pre-emptively inside `handleAdvance()` — the scroll now only runs once the new phase's DOM has already settled. Unit-tested in isolation (`useScrollOnPhaseTransition.test.tsx`, 4 tests: no scroll on mount, scrolls to the correct ref on each of the two real transitions, no scroll on unrelated transitions) and re-verified via the same runtime-instrumentation technique as before — `scrollIntoView` now fires exactly once per transition, targeting the correct, visible, fully-rendered element, strictly after `GET /api/round` confirms the phase changed.
+
+This removes the specific race condition identified above, but — as with the first two attempts — the actual smooth-scroll *animation* still cannot be observed through this session's automation (`document.hidden === true` in the CDP-driven tab suppresses compositor scroll animations, confirmed again this round). Given this defect has now round-tripped twice on exactly this unverifiable gap, do not treat this as closed — please reconfirm in a real, foregrounded browser before considering #11 done.
 
 ---
 
