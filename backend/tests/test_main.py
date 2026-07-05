@@ -510,3 +510,33 @@ def test_watchlist_toggle_unknown_player_returns_404(client: TestClient):
 
     response = client.delete("/api/watchlist/not-a-real-id")
     assert response.status_code == 404
+
+
+def test_squad_history_empty_before_any_round_completes(client: TestClient):
+    response = client.get("/api/squad/history")
+    assert response.status_code == 200
+    assert response.json() == {"history": []}
+
+
+def test_squad_history_returns_points_after_a_round(client: TestClient):
+    client.post("/api/round/advance")  # planning -> live_round
+    client.post("/api/round/advance")  # live_round -> results
+
+    response = client.get("/api/squad/history")
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["history"]) == 1
+    entry = body["history"][0]
+    assert entry["round_index"] == 1
+    assert "round_points" in entry
+    assert "total_points" in entry
+
+
+def test_squad_history_orders_by_round_index_ascending(client: TestClient):
+    for _ in range(6):  # planning->live->results->planning, twice over
+        client.post("/api/round/advance")
+
+    response = client.get("/api/squad/history")
+    indices = [entry["round_index"] for entry in response.json()["history"]]
+    assert indices == sorted(indices)
+    assert len(indices) == 2

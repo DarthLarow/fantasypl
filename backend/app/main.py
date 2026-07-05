@@ -360,6 +360,34 @@ def create_app() -> FastAPI:
         finally:
             conn.close()
 
+    @app.get("/api/squad/history")
+    def get_squad_history() -> dict:
+        conn = get_connection()
+        try:
+            rows = conn.execute(
+                """
+                SELECT r.round_index AS round_index, s.round_points AS round_points,
+                       s.total_points AS total_points
+                FROM standings s
+                JOIN rounds r ON r.id = s.round_id
+                WHERE s.manager_id = ?
+                ORDER BY r.round_index ASC
+                """,
+                (HUMAN_MANAGER_ID,),
+            ).fetchall()
+            return {
+                "history": [
+                    {
+                        "round_index": row["round_index"],
+                        "round_points": row["round_points"],
+                        "total_points": row["total_points"],
+                    }
+                    for row in rows
+                ]
+            }
+        finally:
+            conn.close()
+
     @app.get("/api/stream/round")
     async def stream_round() -> StreamingResponse:
         async def event_generator():
