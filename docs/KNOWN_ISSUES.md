@@ -126,9 +126,11 @@ The header's contextual action button should still show the correct current-stag
 
 **Decided (user):** skipped for now — the auto-advance-to-results fix (#21) likely changes this flow enough that the original complaint may no longer apply once revisited. Re-evaluate after other fixes settle rather than guessing at scope now.
 
-### 18. Points History chart only plots the human manager, with no axis labels
+### 18. ✅ FIXED — Points History chart only plots the human manager, with no axis labels
 
 `frontend/components/AnalyticsPanel.tsx`'s points-history chart shows only "You" — the three bots' cumulative-points lines aren't plotted, and neither chart axis is labeled, making the chart hard to read on its own.
+
+Fixed with `GET /api/squad/history?manager_id=` accepting any manager (was hardcoded to the human), `page.tsx` fetching every manager's history in parallel, and `AnalyticsPanel` plotting one polyline per manager with a legend plus labeled/ticked axes. Colors are assigned by a fixed human-first-then-alphabetical order so they stay stable as standings reorder by rank. Verified visually through two completed rounds — all four lines, legend, and axis labels render correctly.
 
 ### 19. Transfer market table jumps when switching between All and Watchlist tabs
 
