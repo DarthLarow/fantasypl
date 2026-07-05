@@ -19,5 +19,9 @@ services:
       - fantasypl
     environment:
       - BASE_URL=http://fantasypl:8000
+    # wait-on defaults to a HEAD request for a plain http:// target, but
+    # /api/health is a GET-only FastAPI route (Starlette doesn't add an
+    # implicit HEAD handler), so it 404s forever without the http-get://
+    # scheme forcing an actual GET.
     command: >
-      sh -c "npm ci && npx wait-on http://fantasypl:8000/api/health && npm test"
+      sh -c "npm ci && npx wait-on http-get://fantasypl:8000/api/health && npm test"
