@@ -38,3 +38,32 @@ def test_get_latest_returns_a_copy_not_the_internal_list():
     events.append({"event_type": "injected"})
     _, events_again, _ = bus.get_latest()
     assert events_again == [{"event_type": "goal"}]
+
+
+def test_fast_forward_moves_published_at_far_enough_into_the_past(monkeypatch):
+    """#30: finalizing a round early (before the 30s playback window
+    elapses) should make every already-published event immediately due,
+    regardless of its scheduled minute — not just events with a low minute
+    that would happen to already be due anyway."""
+    bus = LiveRoundEventBus()
+    monkeypatch.setattr(time, "monotonic", lambda: 1000.0)
+    bus.publish(1, [{"event_type": "goal", "minute": 90}])
+
+    bus.fast_forward(1)
+
+    _, _, published_at = bus.get_latest()
+    # A minute-90 event becomes due at published_at + PLAYBACK_SECONDS for
+    # any realistic PLAYBACK_SECONDS (30s in production) — comfortably
+    # covered by requiring at least an hour of margin.
+    assert published_at <= 1000.0 - 3600.0
+
+
+def test_fast_forward_is_a_noop_for_a_stale_round_index(monkeypatch):
+    bus = LiveRoundEventBus()
+    monkeypatch.setattr(time, "monotonic", lambda: 1000.0)
+    bus.publish(2, [{"event_type": "goal", "minute": 90}])
+
+    bus.fast_forward(1)  # round 1 is not the currently published round (2)
+
+    _, _, published_at = bus.get_latest()
+    assert published_at == 1000.0

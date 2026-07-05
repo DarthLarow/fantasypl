@@ -224,6 +224,23 @@ def test_season_reset_starts_a_fresh_season(client_with_squad: TestClient):
     assert squad["players"] == []
 
 
+def test_advancing_to_results_fast_forwards_the_event_bus(client_with_squad: TestClient):
+    """#30: finalizing a round early (before the 30s playback window has
+    delivered every event) must flush the event bus immediately, instead of
+    leaving the live feed trickling in already-computed results afterward."""
+    from app.live.event_bus import event_bus
+
+    client = client_with_squad
+    client.post("/api/round/advance")  # planning -> live_round; publishes events
+    _, _, published_before = event_bus.get_latest()
+    assert published_before is not None
+
+    client.post("/api/round/advance")  # live_round -> results
+    _, _, published_after = event_bus.get_latest()
+
+    assert published_after < published_before
+
+
 def test_standings_endpoint_includes_total_points_after_a_round(client_with_squad: TestClient):
     client = client_with_squad
     client.post("/api/round/advance")  # planning -> live_round

@@ -151,6 +151,11 @@ def create_app() -> FastAPI:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
             if result["events"]:
                 event_bus.publish(result["round_index"], result["events"])
+            elif result["phase"] == "results":
+                # #30: finalize immediately even if the 30s playback window
+                # hasn't fully elapsed — flush every remaining event so the
+                # live feed doesn't keep trickling in after results are shown.
+                event_bus.fast_forward(result["round_index"])
             return {"round_index": result["round_index"], "phase": result["phase"]}
         finally:
             conn.close()
