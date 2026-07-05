@@ -163,9 +163,26 @@ export function TeamBlock({
   const [dragOverPlayerId, setDragOverPlayerId] = useState<string | null>(null);
   const [dragInvalid, setDragInvalid] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [orderedPlayerIds, setOrderedPlayerIds] = useState<string[]>([]);
 
-  const starters = squad.players.filter((p) => p.is_starting);
-  const bench = squad.players.filter((p) => !p.is_starting);
+  // Squad membership order has no server-side meaning (planning/PLAN.md has
+  // no "slot" field) — orderedPlayerIds is a purely cosmetic, client-side
+  // display order so a starting-XI drag-swap (e.g. flipping two wingers'
+  // flanks) can persist across re-renders. Filtering to ids still present in
+  // the current squad and appending any new ones keeps this safe across
+  // squad changes and manager switches without an explicit reset effect.
+  const currentIds = squad.players.map((p) => p.id);
+  const currentIdSet = new Set(currentIds);
+  const orderedIds = [
+    ...orderedPlayerIds.filter((id) => currentIdSet.has(id)),
+    ...currentIds.filter((id) => !orderedPlayerIds.includes(id)),
+  ];
+  const orderedPlayers = orderedIds
+    .map((id) => squad.players.find((p) => p.id === id))
+    .filter((p): p is SquadPlayer => !!p);
+
+  const starters = orderedPlayers.filter((p) => p.is_starting);
+  const bench = orderedPlayers.filter((p) => !p.is_starting);
 
   const handleCaptainClick = async (playerId: string) => {
     setError(null);
@@ -198,29 +215,48 @@ export function TeamBlock({
     e.dataTransfer.setData("text/plain", playerId);
   };
 
-  const handleDragOver = (e: React.DragEvent, starter: SquadPlayer) => {
+  const handleDragOver = (e: React.DragEvent, target: SquadPlayer) => {
     if (!isOwnSquad) return;
-    const benchPlayerId = e.dataTransfer.getData("text/plain");
-    const benchPlayer = bench.find((p) => p.id === benchPlayerId);
+    const draggedId = e.dataTransfer.getData("text/plain");
+    const dragged = orderedPlayers.find((p) => p.id === draggedId);
     // dataTransfer isn't readable during dragover in all browsers, so fall
     // back to allowing the drop and letting handleDrop validate for real —
     // this local check is just for the visual same-position highlight.
     e.preventDefault();
-    setDragOverPlayerId(starter.id);
-    setDragInvalid(benchPlayer ? benchPlayer.position !== starter.position : false);
+    setDragOverPlayerId(target.id);
+    setDragInvalid(dragged ? dragged.position !== target.position : false);
   };
 
-  const handleDrop = async (e: React.DragEvent, starter: SquadPlayer) => {
+  const handleDrop = async (e: React.DragEvent, target: SquadPlayer) => {
     e.preventDefault();
     setDragOverPlayerId(null);
-    const benchPlayerId = e.dataTransfer.getData("text/plain");
-    const benchPlayer = bench.find((p) => p.id === benchPlayerId);
-    if (!benchPlayer || benchPlayer.position !== starter.position) {
+    const draggedId = e.dataTransfer.getData("text/plain");
+    const dragged = orderedPlayers.find((p) => p.id === draggedId);
+    if (!dragged || dragged.id === target.id || dragged.position !== target.position) {
       return; // invalid drop target — no API call, per spec
     }
+
+    if (dragged.is_starting === target.is_starting) {
+      // Same starting/bench status: a purely cosmetic slot swap (e.g.
+      // flipping two starting wingers' flanks) — no squad composition
+      // change, so no API call, just reorder how they render.
+      setOrderedPlayerIds((prev) => {
+        const base = prev.length ? prev : orderedPlayers.map((p) => p.id);
+        const a = base.indexOf(dragged.id);
+        const b = base.indexOf(target.id);
+        if (a === -1 || b === -1) return prev;
+        const next = [...base];
+        [next[a], next[b]] = [next[b], next[a]];
+        return next;
+      });
+      return;
+    }
+
+    const benchPlayer = dragged.is_starting ? target : dragged;
+    const starterPlayer = dragged.is_starting ? dragged : target;
     setError(null);
     try {
-      await onRotate(benchPlayer.id, starter.id);
+      await onRotate(benchPlayer.id, starterPlayer.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not rotate players.");
     }
@@ -317,6 +353,8 @@ export function TeamBlock({
                     isCaptain={player.id === squad.captain_player_id}
                     isOwnSquad={isOwnSquad}
                     onClick={() => handleCaptainClick(player.id)}
+                    draggable={isOwnSquad}
+                    onDragStart={(e) => handleDragStart(e, player.id)}
                     onDragOver={(e) => handleDragOver(e, player)}
                     onDragLeave={() => setDragOverPlayerId(null)}
                     onDrop={(e) => handleDrop(e, player)}
@@ -344,7 +382,7 @@ export function TeamBlock({
             <span className="text-xs font-semibold uppercase tracking-wide text-text-muted">Bench</span>
             {isOwnSquad && (
               <span className="text-xs text-brand-soft">
-                Drag a bench card onto a same-position starter to rotate
+                Drag a card onto a same-position player to rotate, or swap two starters to reorder
               </span>
             )}
           </div>
@@ -357,6 +395,11 @@ export function TeamBlock({
                 isOwnSquad={isOwnSquad}
                 draggable={isOwnSquad}
                 onDragStart={(e) => handleDragStart(e, player.id)}
+                onDragOver={(e) => handleDragOver(e, player)}
+                onDragLeave={() => setDragOverPlayerId(null)}
+                onDrop={(e) => handleDrop(e, player)}
+                isDragOver={dragOverPlayerId === player.id}
+                isDragInvalid={dragOverPlayerId === player.id && dragInvalid}
                 onRelease={() => handleRelease(player.id)}
               />
             ))}

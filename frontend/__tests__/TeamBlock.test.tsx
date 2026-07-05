@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TeamBlock } from "@/components/TeamBlock";
 import type { Squad, StandingsEntry } from "@/lib/types";
@@ -11,6 +11,31 @@ const squad: Squad = {
     { id: "p2", name: "Bench One", position: "MID", club: "Chelsea", price: 500, skill_rating: 74, is_starting: false },
   ],
 };
+
+const dndSquad: Squad = {
+  manager_id: "default", formation: "4-4-2", budget_remaining: 500,
+  captain_player_id: null,
+  players: [
+    { id: "s1", name: "Left Winger", position: "MID", club: "Arsenal", price: 800, skill_rating: 85, is_starting: true },
+    { id: "s2", name: "Right Winger", position: "MID", club: "Chelsea", price: 750, skill_rating: 84, is_starting: true },
+    { id: "b1", name: "Bench Mid", position: "MID", club: "Liverpool", price: 400, skill_rating: 70, is_starting: false },
+    { id: "b2", name: "Bench Def", position: "DEF", club: "Everton", price: 400, skill_rating: 65, is_starting: false },
+  ],
+};
+
+function makeDataTransfer() {
+  const store: Record<string, string> = {};
+  return {
+    setData: (key: string, value: string) => {
+      store[key] = value;
+    },
+    getData: (key: string) => store[key] ?? "",
+  };
+}
+
+function cardFor(name: string) {
+  return screen.getByText(name).closest("[data-testid='squad-player-card']") as HTMLElement;
+}
 
 const managers: StandingsEntry[] = [
   { manager_id: "default", name: "You", is_bot: false, budget_remaining: 500, total_points: 10 },
@@ -158,5 +183,60 @@ describe("TeamBlock", () => {
     );
     await userEvent.click(screen.getByLabelText(/empty starting gk slot/i));
     expect(onEmptySlotClick).not.toHaveBeenCalled();
+  });
+
+  it("dragging one starting player onto another starting player of the same position reorders them without calling onRotate", () => {
+    const onRotate = jest.fn();
+    render(
+      <TeamBlock
+        managers={managers} selectedManagerId="default" onSelectManager={jest.fn()}
+        squad={dndSquad} isOwnSquad={true}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={onRotate} onRelease={jest.fn()}
+      />
+    );
+    const dt = makeDataTransfer();
+    fireEvent.dragStart(cardFor("Left Winger"), { dataTransfer: dt });
+    fireEvent.dragOver(cardFor("Right Winger"), { dataTransfer: dt });
+    fireEvent.drop(cardFor("Right Winger"), { dataTransfer: dt });
+
+    expect(onRotate).not.toHaveBeenCalled();
+    const names = screen.getAllByTestId("squad-player-card").map((c) => c.textContent);
+    const rightIndex = names.findIndex((n) => n?.includes("Right Winger"));
+    const leftIndex = names.findIndex((n) => n?.includes("Left Winger"));
+    expect(rightIndex).toBeLessThan(leftIndex);
+  });
+
+  it("dragging a starting player onto a bench player of the same position calls onRotate", () => {
+    const onRotate = jest.fn();
+    render(
+      <TeamBlock
+        managers={managers} selectedManagerId="default" onSelectManager={jest.fn()}
+        squad={dndSquad} isOwnSquad={true}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={onRotate} onRelease={jest.fn()}
+      />
+    );
+    const dt = makeDataTransfer();
+    fireEvent.dragStart(cardFor("Left Winger"), { dataTransfer: dt });
+    fireEvent.dragOver(cardFor("Bench Mid"), { dataTransfer: dt });
+    fireEvent.drop(cardFor("Bench Mid"), { dataTransfer: dt });
+
+    expect(onRotate).toHaveBeenCalledWith("b1", "s1");
+  });
+
+  it("dragging a starting player onto a bench player of a different position does not call onRotate", () => {
+    const onRotate = jest.fn();
+    render(
+      <TeamBlock
+        managers={managers} selectedManagerId="default" onSelectManager={jest.fn()}
+        squad={dndSquad} isOwnSquad={true}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={onRotate} onRelease={jest.fn()}
+      />
+    );
+    const dt = makeDataTransfer();
+    fireEvent.dragStart(cardFor("Left Winger"), { dataTransfer: dt });
+    fireEvent.dragOver(cardFor("Bench Def"), { dataTransfer: dt });
+    fireEvent.drop(cardFor("Bench Def"), { dataTransfer: dt });
+
+    expect(onRotate).not.toHaveBeenCalled();
   });
 });
