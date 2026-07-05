@@ -76,9 +76,30 @@ export function AnalyticsPanel({ squad, standings, history, playerPoints }: Anal
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr]">
         <div className="p-6 border-r border-border-muted">
-          <h3 className="font-display font-bold text-base uppercase tracking-tight text-text-primary mb-3">
-            Squad Heatmap
-          </h3>
+          <div className="flex items-center gap-1.5 mb-3">
+            <h3 className="font-display font-bold text-base uppercase tracking-tight text-text-primary">
+              Squad Heatmap
+            </h3>
+            {/* These are each player's own raw season points (#25) — they will
+                not sum to this manager's League Standings total, which only
+                counts rounds a player started and doubles the captain's
+                points, and stays fixed after a player is later transferred out. */}
+            <span className="relative inline-flex group">
+              <button
+                type="button"
+                aria-label="What do these points mean?"
+                className="w-4 h-4 rounded-full border border-border-strong text-2xs font-mono text-text-muted flex items-center justify-center cursor-help focus:outline-none focus:ring-2 focus:ring-brand"
+              >
+                i
+              </button>
+              <span
+                role="tooltip"
+                className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-56 rounded-md border border-border bg-surface p-2 text-2xs font-sans normal-case tracking-normal text-text-secondary shadow-md opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity z-10"
+              >
+                Personal player points — a player&apos;s final contribution to your total depends on the starting lineup and captain chosen each round.
+              </span>
+            </span>
+          </div>
           <div className="grid grid-cols-5 auto-rows-[68px] gap-2 bg-bg-subtle border border-border rounded-lg p-3">
             {sortedPlayers.map((player) => (
               <div

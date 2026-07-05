@@ -83,6 +83,13 @@ describe("AnalyticsPanel", () => {
     expect(lowTile.className).toContain("row-span-1"); // 1/20 = 0.05
   });
 
+  it("shows an info tooltip explaining heatmap points are personal, not a manager-attributed total (#25)", () => {
+    render(<AnalyticsPanel squad={squad} standings={standings} history={history} playerPoints={{ p1: 12 }} />);
+    expect(screen.getByRole("tooltip")).toHaveTextContent(/personal player points/i);
+    expect(screen.getByRole("tooltip")).toHaveTextContent(/starting lineup/i);
+    expect(screen.getByRole("tooltip")).toHaveTextContent(/captain/i);
+  });
+
   it("lets a long player name wrap onto multiple lines instead of a single truncated line", () => {
     const longNameSquad: Squad = {
       ...squad,
