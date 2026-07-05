@@ -125,3 +125,9 @@ The header's contextual action button should still show the correct current-stag
 ### 20. Captain badge is clipped to about a quarter of the icon
 
 `frontend/components/TeamBlock.tsx`'s `PlayerCard` renders the captain "C" badge as `absolute -top-2.5 -right-2` on a card with `overflow-hidden` — the badge's negative offset pushes most of it outside the card's clipped bounds, so only a sliver is visible instead of the full circular badge.
+
+### 21. ✅ FIXED — "Calculate Results" required a manual click even after the match finished playing
+
+Per user request: the round should still advance to results if the user manually clicks "Calculate Results" at any time, but it should *also* auto-advance once the 30-second live playback window has actually finished, so a user who just watches doesn't have to remember to click through.
+
+Fixed in `frontend/app/page.tsx`: `handleAdvance` is now memoized, and a new effect starts a 30-second timer (`PLAYBACK_SECONDS_MS`, mirroring backend's `PLAYBACK_SECONDS`) whenever the round enters `live_round`, calling the same `handleAdvance` the button uses. Manually clicking still works immediately. Verified end-to-end: started a round, touched nothing for the full window, and it auto-advanced to Results with points recorded.
