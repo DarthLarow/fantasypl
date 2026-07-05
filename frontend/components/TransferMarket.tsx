@@ -90,6 +90,15 @@ export function TransferMarket({ players, onSign, onWatch, onUnwatch }: Transfer
   };
 
   const chev = (key: SortKey) => (sortKey === key ? (sortDir === "asc" ? "▴" : "▾") : "▾");
+  // Active sort column gets the brand text color + a full-opacity accent
+  // chevron (per design/market-block.html's .is-sorted treatment) — every
+  // other column stays muted, so it's visible at a glance which column is
+  // currently driving the sort.
+  const headerClass = (key: SortKey) =>
+    `px-4 py-3 font-mono text-2xs uppercase tracking-wider cursor-pointer select-none hover:bg-bg-subtle ${
+      sortKey === key ? "text-brand" : "text-text-muted"
+    }`;
+  const chevClass = (key: SortKey) => (sortKey === key ? "ml-1 opacity-100 text-accent" : "ml-1 opacity-60");
 
   return (
     <section className="bg-surface rounded-xl border border-border shadow-md overflow-hidden">
@@ -139,25 +148,25 @@ export function TransferMarket({ players, onSign, onWatch, onUnwatch }: Transfer
                 role="columnheader"
                 aria-label="Player"
                 onClick={() => handleSort("name")}
-                className="text-left px-4 py-3 font-mono text-2xs uppercase tracking-wider text-text-muted cursor-pointer select-none hover:bg-bg-subtle"
+                className={`text-left ${headerClass("name")}`}
               >
-                Player <span className="ml-1 opacity-60">{chev("name")}</span>
+                Player <span className={chevClass("name")}>{chev("name")}</span>
               </th>
               <th
                 role="columnheader"
                 aria-label="Price"
                 onClick={() => handleSort("price")}
-                className="text-right px-4 py-3 font-mono text-2xs uppercase tracking-wider text-text-muted cursor-pointer select-none hover:bg-bg-subtle"
+                className={`text-right ${headerClass("price")}`}
               >
-                Price <span className="ml-1 opacity-60">{chev("price")}</span>
+                Price <span className={chevClass("price")}>{chev("price")}</span>
               </th>
               <th
                 role="columnheader"
                 aria-label="Points"
                 onClick={() => handleSort("season_points")}
-                className="text-right px-4 py-3 font-mono text-2xs uppercase tracking-wider text-text-muted cursor-pointer select-none hover:bg-bg-subtle"
+                className={`text-right ${headerClass("season_points")}`}
               >
-                Points <span className="ml-1 opacity-60">{chev("season_points")}</span>
+                Points <span className={chevClass("season_points")}>{chev("season_points")}</span>
               </th>
               <th
                 role="columnheader"
