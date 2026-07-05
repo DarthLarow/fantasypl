@@ -14,9 +14,11 @@ Bugs found during manual testing of the packaged app (post Docker/Scripts/E2E pl
 
 Fixed by reserving `pl-7` on the header whenever the release button renders (`isOwnSquad && onRelease`), `pl-3` otherwise. Verified visually.
 
-### 2. Can start a round with an incomplete squad
+### 2. ✅ FIXED — Could start a round with an incomplete squad
 
-`backend/app/league/round_lifecycle.py`'s `advance_round()` has no check that a squad still has all 15 players (or meets formation quotas) before allowing `planning → live_round`. After releasing a player without signing a replacement, the round can still be advanced.
+`backend/app/league/round_lifecycle.py`'s `advance_round()` had no check that a squad still has all 15 players before allowing `planning → live_round`. After releasing a player without signing a replacement, the round could still be advanced.
+
+Fixed with an `IncompleteSquad` check (all managers, run right after bot planning) surfaced as a 400 from `POST /api/round/advance`. Verified visually — releasing a starter and clicking "Start Round" now shows "Your squad is short of the 15-player quota — sign a replacement before starting the round" inline instead of silently advancing.
 
 ### 3. No placeholder left when a player is released from the squad
 
