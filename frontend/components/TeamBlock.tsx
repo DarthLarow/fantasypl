@@ -1,0 +1,277 @@
+"use client";
+
+import { useState } from "react";
+import { FORMATIONS } from "@/lib/types";
+import type { Position, Squad, SquadPlayer, StandingsEntry } from "@/lib/types";
+
+interface TeamBlockProps {
+  managers: StandingsEntry[];
+  selectedManagerId: string;
+  onSelectManager: (id: string) => void;
+  squad: Squad;
+  isOwnSquad: boolean;
+  onSetFormation: (formation: string) => Promise<void>;
+  onSetCaptain: (playerId: string) => Promise<void>;
+  onRotate: (playerIn: string, playerOut: string) => Promise<void>;
+}
+
+const POSITION_ORDER: Position[] = ["GK", "DEF", "MID", "FWD"];
+
+const POSITION_BG: Record<Position, string> = {
+  GK: "bg-pos-gk",
+  DEF: "bg-pos-def",
+  MID: "bg-pos-mid",
+  FWD: "bg-pos-fwd",
+};
+
+function PlayerCard({
+  player,
+  isCaptain,
+  isOwnSquad,
+  draggable,
+  onClick,
+  onDragStart,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  isDragOver,
+  isDragInvalid,
+}: {
+  player: SquadPlayer;
+  isCaptain: boolean;
+  isOwnSquad: boolean;
+  draggable?: boolean;
+  onClick?: () => void;
+  onDragStart?: (e: React.DragEvent) => void;
+  onDragOver?: (e: React.DragEvent) => void;
+  onDragLeave?: () => void;
+  onDrop?: (e: React.DragEvent) => void;
+  isDragOver?: boolean;
+  isDragInvalid?: boolean;
+}) {
+  const clickable = isOwnSquad && player.is_starting && onClick;
+
+  return (
+    <div
+      data-testid="squad-player-card"
+      data-position={player.position}
+      data-starting={player.is_starting}
+      draggable={draggable}
+      onClick={clickable ? onClick : undefined}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+      className={`relative w-[158px] bg-surface border rounded-lg shadow-md overflow-hidden transition-shadow ${
+        clickable ? "cursor-pointer" : draggable ? "cursor-grab active:cursor-grabbing" : ""
+      } ${
+        isDragOver
+          ? isDragInvalid
+            ? "ring-2 ring-negative"
+            : "ring-2 ring-accent"
+          : "border-border"
+      }`}
+    >
+      {isCaptain && (
+        <span className="absolute -top-2.5 -right-2 w-[26px] h-[26px] rounded-full bg-accent text-text-on-accent border-2 border-text-inverse shadow-accent inline-flex items-center justify-center font-display font-black text-sm z-10">
+          C
+        </span>
+      )}
+      <div className={`px-3 py-2 flex flex-col gap-0.5 text-text-on-brand ${POSITION_BG[player.position]}`}>
+        <span className="font-display font-bold text-xs uppercase tracking-tight truncate" title={player.name}>
+          {player.name}
+        </span>
+        <span className="font-mono text-[length:var(--text-2xs)] opacity-80 truncate" title={player.club}>
+          {player.club}
+        </span>
+      </div>
+      <div className="p-3 flex items-end justify-between gap-2">
+        <span className="font-mono text-xs text-text-secondary [font-feature-settings:var(--num-features)]">
+          ${player.price.toLocaleString("en-US")}
+        </span>
+        <span className="font-mono text-[length:var(--text-2xs)] text-text-muted uppercase">{player.position}</span>
+      </div>
+    </div>
+  );
+}
+
+export function TeamBlock({
+  managers,
+  selectedManagerId,
+  onSelectManager,
+  squad,
+  isOwnSquad,
+  onSetFormation,
+  onSetCaptain,
+  onRotate,
+}: TeamBlockProps) {
+  const [dragOverPlayerId, setDragOverPlayerId] = useState<string | null>(null);
+  const [dragInvalid, setDragInvalid] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const starters = squad.players.filter((p) => p.is_starting);
+  const bench = squad.players.filter((p) => !p.is_starting);
+
+  const handleCaptainClick = async (playerId: string) => {
+    setError(null);
+    try {
+      await onSetCaptain(playerId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not set captain.");
+    }
+  };
+
+  const handleFormationChange = async (formation: string) => {
+    setError(null);
+    try {
+      await onSetFormation(formation);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not change formation.");
+    }
+  };
+
+  const handleDragStart = (e: React.DragEvent, playerId: string) => {
+    e.dataTransfer.setData("text/plain", playerId);
+  };
+
+  const handleDragOver = (e: React.DragEvent, starter: SquadPlayer) => {
+    if (!isOwnSquad) return;
+    const benchPlayerId = e.dataTransfer.getData("text/plain");
+    const benchPlayer = bench.find((p) => p.id === benchPlayerId);
+    // dataTransfer isn't readable during dragover in all browsers, so fall
+    // back to allowing the drop and letting handleDrop validate for real —
+    // this local check is just for the visual same-position highlight.
+    e.preventDefault();
+    setDragOverPlayerId(starter.id);
+    setDragInvalid(benchPlayer ? benchPlayer.position !== starter.position : false);
+  };
+
+  const handleDrop = async (e: React.DragEvent, starter: SquadPlayer) => {
+    e.preventDefault();
+    setDragOverPlayerId(null);
+    const benchPlayerId = e.dataTransfer.getData("text/plain");
+    const benchPlayer = bench.find((p) => p.id === benchPlayerId);
+    if (!benchPlayer || benchPlayer.position !== starter.position) {
+      return; // invalid drop target — no API call, per spec
+    }
+    setError(null);
+    try {
+      await onRotate(benchPlayer.id, starter.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not rotate players.");
+    }
+  };
+
+  return (
+    <section className="bg-surface rounded-xl border border-border shadow-md overflow-hidden">
+      <div className="p-4 flex flex-col gap-4 border-b border-border-muted">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Manager">
+          {managers.map((manager) => {
+            const label = manager.manager_id === "default" ? "My Team" : manager.name;
+            const isActive = manager.manager_id === selectedManagerId;
+            return (
+              <button
+                key={manager.manager_id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => onSelectManager(manager.manager_id)}
+                className={`px-4 py-2 rounded-md text-sm font-semibold transition-colors ${
+                  isActive
+                    ? "bg-brand-tint text-brand border border-brand-tint-2"
+                    : "text-text-secondary border border-transparent hover:bg-bg-subtle"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        {!isOwnSquad && (
+          <p role="note" className="text-xs text-text-muted italic">
+            Read-only — you can only manage your own squad.
+          </p>
+        )}
+
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          {isOwnSquad ? (
+            <label className="flex items-center gap-2 text-sm text-text-secondary">
+              Formation
+              <select
+                aria-label="Formation"
+                value={squad.formation}
+                onChange={(e) => handleFormationChange(e.target.value)}
+                className="border border-border-strong rounded-md px-3 py-1.5 text-sm font-semibold text-brand bg-surface"
+              >
+                {FORMATIONS.map((formation) => (
+                  <option key={formation} value={formation}>
+                    {formation}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <span className="text-sm font-semibold text-text-secondary">
+              Formation: {squad.formation}
+            </span>
+          )}
+          <span className="font-mono text-sm text-text-secondary">
+            Budget: ${squad.budget_remaining.toLocaleString("en-US")}
+          </span>
+        </div>
+        {error && <p className="text-xs text-negative">{error}</p>}
+      </div>
+
+      {/* Pitch */}
+      <div className="p-6 flex flex-col gap-4 bg-pitch-turf-a">
+        {POSITION_ORDER.map((position) => {
+          const rowPlayers = starters.filter((p) => p.position === position);
+          if (rowPlayers.length === 0) return null;
+          return (
+            <div key={position} className="flex justify-center gap-3 flex-wrap">
+              {rowPlayers.map((player) => (
+                <PlayerCard
+                  key={player.id}
+                  player={player}
+                  isCaptain={player.id === squad.captain_player_id}
+                  isOwnSquad={isOwnSquad}
+                  onClick={() => handleCaptainClick(player.id)}
+                  onDragOver={(e) => handleDragOver(e, player)}
+                  onDragLeave={() => setDragOverPlayerId(null)}
+                  onDrop={(e) => handleDrop(e, player)}
+                  isDragOver={dragOverPlayerId === player.id}
+                  isDragInvalid={dragOverPlayerId === player.id && dragInvalid}
+                />
+              ))}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Bench */}
+      <div className="m-6 mt-0 p-4 bg-surface-sunken border border-border-muted rounded-lg">
+        <div className="flex items-center justify-between mb-3">
+          <span className="text-xs font-semibold uppercase tracking-wide text-text-muted">Bench</span>
+          {isOwnSquad && (
+            <span className="text-xs text-brand-soft">
+              Drag a bench card onto a same-position starter to rotate
+            </span>
+          )}
+        </div>
+        <div className="flex gap-3 flex-wrap">
+          {bench.map((player) => (
+            <PlayerCard
+              key={player.id}
+              player={player}
+              isCaptain={false}
+              isOwnSquad={isOwnSquad}
+              draggable={isOwnSquad}
+              onDragStart={(e) => handleDragStart(e, player.id)}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

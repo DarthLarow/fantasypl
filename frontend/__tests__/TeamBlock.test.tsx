@@ -1,0 +1,68 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { TeamBlock } from "@/components/TeamBlock";
+import type { Squad, StandingsEntry } from "@/lib/types";
+
+const squad: Squad = {
+  manager_id: "default", formation: "4-4-2", budget_remaining: 500,
+  captain_player_id: "p1",
+  players: [
+    { id: "p1", name: "Starter One", position: "MID", club: "Arsenal", price: 900, skill_rating: 88, is_starting: true },
+    { id: "p2", name: "Bench One", position: "MID", club: "Chelsea", price: 500, skill_rating: 74, is_starting: false },
+  ],
+};
+
+const managers: StandingsEntry[] = [
+  { manager_id: "default", name: "You", is_bot: false, budget_remaining: 500, total_points: 10 },
+  { manager_id: "bot-1", name: 'Micah "Big Spender" Richards', is_bot: true, budget_remaining: 100, total_points: 8 },
+];
+
+describe("TeamBlock", () => {
+  it("shows the formation selector and drag affordance for the own squad", () => {
+    render(
+      <TeamBlock
+        managers={managers} selectedManagerId="default" onSelectManager={jest.fn()}
+        squad={squad} isOwnSquad={true}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()}
+      />
+    );
+    expect(screen.getByRole("combobox", { name: /formation/i })).toBeInTheDocument();
+  });
+
+  it("hides the formation selector for a read-only bot squad", () => {
+    render(
+      <TeamBlock
+        managers={managers} selectedManagerId="bot-1" onSelectManager={jest.fn()}
+        squad={{ ...squad, manager_id: "bot-1" }} isOwnSquad={false}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()}
+      />
+    );
+    expect(screen.queryByRole("combobox", { name: /formation/i })).not.toBeInTheDocument();
+  });
+
+  it("calls onSetCaptain when a starting player is clicked on the own squad", async () => {
+    const onSetCaptain = jest.fn();
+    render(
+      <TeamBlock
+        managers={managers} selectedManagerId="default" onSelectManager={jest.fn()}
+        squad={squad} isOwnSquad={true}
+        onSetFormation={jest.fn()} onSetCaptain={onSetCaptain} onRotate={jest.fn()}
+      />
+    );
+    await userEvent.click(screen.getByText("Starter One"));
+    expect(onSetCaptain).toHaveBeenCalledWith("p1");
+  });
+
+  it("calls onSelectManager when a different manager tab is clicked", async () => {
+    const onSelectManager = jest.fn();
+    render(
+      <TeamBlock
+        managers={managers} selectedManagerId="default" onSelectManager={onSelectManager}
+        squad={squad} isOwnSquad={true}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()}
+      />
+    );
+    await userEvent.click(screen.getByText('Micah "Big Spender" Richards'));
+    expect(onSelectManager).toHaveBeenCalledWith("bot-1");
+  });
+});

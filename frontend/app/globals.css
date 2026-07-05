@@ -234,6 +234,8 @@
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
   --color-text-inverse: var(--text-inverse);
+  --color-text-on-accent: var(--text-on-accent);
+  --color-text-on-brand: var(--text-on-brand);
   --color-text-link: var(--text-link);
 
   --color-border: var(--border);
