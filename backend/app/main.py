@@ -32,6 +32,10 @@ class PlayerIdRequest(BaseModel):
 class FormationRequest(BaseModel):
     formation: str
 
+
+class CaptainRequest(BaseModel):
+    player_id: str
+
 PLAYBACK_SECONDS = 30.0
 SSE_POLL_INTERVAL_SECONDS = 0.1
 
@@ -253,6 +257,30 @@ def create_app() -> FastAPI:
         finally:
             conn.close()
 
+    @app.post("/api/squad/captain")
+    def post_squad_captain(body: CaptainRequest) -> dict:
+        conn = get_connection()
+        try:
+            squad_id = conn.execute(
+                "SELECT id FROM squads WHERE manager_id = ?", (HUMAN_MANAGER_ID,)
+            ).fetchone()["id"]
+            row = conn.execute(
+                "SELECT is_starting FROM squad_players WHERE squad_id = ? AND player_id = ?",
+                (squad_id, body.player_id),
+            ).fetchone()
+            if row is None or row["is_starting"] != 1:
+                raise HTTPException(
+                    status_code=400, detail="Player is not a starter in this squad"
+                )
+            conn.execute(
+                "UPDATE squads SET captain_player_id = ? WHERE manager_id = ?",
+                (body.player_id, HUMAN_MANAGER_ID),
+            )
+            conn.commit()
+            return _squad_response(conn, HUMAN_MANAGER_ID)
+        finally:
+            conn.close()
+
     @app.get("/api/stream/round")
     async def stream_round() -> StreamingResponse:
         async def event_generator():
@@ -311,6 +339,7 @@ def _squad_response(conn, manager_id: str) -> dict:
     return {
         "manager_id": manager_id,
         "formation": squad_row["formation"],
+        "captain_player_id": squad_row["captain_player_id"],
         "budget_remaining": _manager_budget(conn, manager_id),
         "players": [
             {

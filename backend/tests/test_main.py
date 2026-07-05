@@ -375,3 +375,31 @@ def test_set_formation_changes_starting_split(client: TestClient):
 def test_set_unknown_formation_returns_400(client: TestClient):
     response = client.post("/api/squad/formation", json={"formation": "6-6-6"})
     assert response.status_code == 400
+
+
+def test_squad_response_includes_captain_player_id_field(client: TestClient):
+    squad = client.get("/api/squad", params={"manager_id": "default"}).json()
+    assert "captain_player_id" in squad
+
+
+def test_set_captain_to_a_starter_succeeds(client: TestClient):
+    squad = client.get("/api/squad", params={"manager_id": "default"}).json()
+    starter = next(p for p in squad["players"] if p["is_starting"])
+
+    response = client.post("/api/squad/captain", json={"player_id": starter["id"]})
+    assert response.status_code == 200
+    assert response.json()["captain_player_id"] == starter["id"]
+
+
+def test_set_captain_to_a_benched_player_returns_400(client: TestClient):
+    squad = client.get("/api/squad", params={"manager_id": "default"}).json()
+    benched = next(p for p in squad["players"] if not p["is_starting"])
+
+    response = client.post("/api/squad/captain", json={"player_id": benched["id"]})
+    assert response.status_code == 400
+
+
+def test_set_captain_to_a_player_not_in_my_squad_returns_400(client: TestClient):
+    free_agent = _free_agent(client)
+    response = client.post("/api/squad/captain", json={"player_id": free_agent["id"]})
+    assert response.status_code == 400
