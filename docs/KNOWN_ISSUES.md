@@ -160,9 +160,11 @@ Per #14's fix, dragging one starting-XI player onto another same-position starte
 
 **Root cause wasn't position-specific at all** — user clarified they'd released and signed a new forward right before it broke. `handleDrop`'s cosmetic-swap branch fell back to the raw (stale) `orderedPlayerIds` state once it was non-empty, instead of the freshly-reconciled `orderedIds` computed every render; a sign/release introducing a new player id made `indexOf` return -1 for that id, silently no-opping any swap involving it forever after. Fixed by always basing the swap on `orderedIds`. Verified live with the user's exact repro sequence (swap two FWDs → release one → sign+rotate a replacement → swap the new starter with the other FWD) — now works.
 
-### 23. Live Matches block resizes as events stream in
+### 23. ✅ FIXED — Live Matches block resizes as events stream in
 
 `frontend/components/LiveMatches.tsx`'s event feed (`<ul className="... max-h-[420px] overflow-y-auto">`) grows in height as more events arrive up to its max-height cap, causing the whole block (and everything below it) to shift down during the live window instead of staying a fixed size from the moment the round goes live.
+
+Fixed by wrapping both the empty-state placeholder and the populated list in one `h-[420px] overflow-y-auto` container instead of `max-h` on just the `<ul>` — the block is always exactly 420px regardless of event count. Verified the rendered height is exactly 420px via direct DOM measurement.
 
 ### 24. Squad Heatmap tiles truncate names and only have 3 size tiers, distorting proportions
 
