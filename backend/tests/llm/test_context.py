@@ -3,10 +3,12 @@ import uuid
 
 from app.db.init_db import reset_and_seed
 from app.llm.context import build_squad_context, build_system_prompt
+from tests.helpers import sign_full_squad
 
 
 def test_build_squad_context_shape(db_conn):
     reset_and_seed(db_conn, rng=random.Random(1))
+    sign_full_squad(db_conn, "default", random.Random(1))
     context = build_squad_context(db_conn, "default")
 
     assert set(context) == {
@@ -25,6 +27,7 @@ def test_build_squad_context_shape(db_conn):
 
 def test_build_squad_context_recent_form_reflects_only_completed_rounds(db_conn):
     reset_and_seed(db_conn, rng=random.Random(1))
+    sign_full_squad(db_conn, "default", random.Random(1))
 
     squad_id = db_conn.execute(
         "SELECT id FROM squads WHERE manager_id = 'default'"
@@ -55,6 +58,7 @@ def test_build_squad_context_recent_form_reflects_only_completed_rounds(db_conn)
 
 def test_build_squad_context_includes_last_round_summary_for_my_own_players(db_conn):
     reset_and_seed(db_conn, rng=random.Random(1))
+    sign_full_squad(db_conn, "default", random.Random(1))
 
     squad_id = db_conn.execute(
         "SELECT id FROM squads WHERE manager_id = 'default'"

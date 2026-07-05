@@ -13,6 +13,17 @@ def seeded_conn(db_conn):
     return db_conn
 
 
+def _bot_manager_id(conn, exclude=()):
+    # "default" (My Team) starts empty since defect #8 — these tests exercise
+    # transfers' general behavior, so run them against a bot manager, which
+    # is still auto-drafted with a full squad.
+    placeholders = ",".join("?" for _ in exclude)
+    query = "SELECT id FROM managers WHERE is_bot = 1"
+    if exclude:
+        query += f" AND id NOT IN ({placeholders})"
+    return conn.execute(query + " LIMIT 1", exclude).fetchone()["id"]
+
+
 def _not_owned_by(conn, manager_id, position=None):
     """A player not currently in manager_id's own squad. The player pool is
     not exclusively owned (planning/PLAN.md section 6) — another manager may
@@ -42,7 +53,7 @@ def _owned_player_id(conn, manager_id):
 
 
 def test_release_then_sign_swaps_a_player_and_adjusts_budget(seeded_conn):
-    manager_id = "default"
+    manager_id = _bot_manager_id(seeded_conn)
     owned_id = _owned_player_id(seeded_conn, manager_id)
     owned_price = seeded_conn.execute(
         "SELECT price FROM players WHERE id = ?", (owned_id,)
@@ -89,26 +100,27 @@ def test_release_then_sign_swaps_a_player_and_adjusts_budget(seeded_conn):
 def test_sign_player_already_owned_by_another_manager_succeeds(seeded_conn):
     """The player pool is not exclusively owned — two managers can hold the
     same real player at once. Only self-ownership blocks a sign (the next test)."""
-    other_manager = seeded_conn.execute(
-        "SELECT id FROM managers WHERE id != 'default' LIMIT 1"
-    ).fetchone()["id"]
-    owned_by_default = {
+    manager_id = _bot_manager_id(seeded_conn)
+    other_manager = _bot_manager_id(seeded_conn, exclude=(manager_id,))
+    owned_by_manager = {
         r["player_id"]
         for r in seeded_conn.execute(
             "SELECT sp.player_id FROM squad_players sp JOIN squads s ON s.id = sp.squad_id "
-            "WHERE s.manager_id = 'default'"
+            "WHERE s.manager_id = ?",
+            (manager_id,),
         ).fetchall()
     }
-    default_position_counts = {
+    manager_position_counts = {
         row["position"]: row["c"]
         for row in seeded_conn.execute(
             """
             SELECT p.position, COUNT(*) AS c FROM squad_players sp
             JOIN squads s ON s.id = sp.squad_id
             JOIN players p ON p.id = sp.player_id
-            WHERE s.manager_id = 'default'
+            WHERE s.manager_id = ?
             GROUP BY p.position
-            """
+            """,
+            (manager_id,),
         ).fetchall()
     }
     other_squad_players = seeded_conn.execute(
@@ -121,63 +133,68 @@ def test_sign_player_already_owned_by_another_manager_succeeds(seeded_conn):
         (other_manager,),
     ).fetchall()
 
-    # Pick a player the other manager owns, that "default" does NOT already
-    # own, and whose position isn't already at "default"'s quota — this test
-    # is about cross-manager overlap being allowed, not about quota limits
-    # (that's covered by test_sign_player_position_quota_full_raises).
+    # Pick a player the other manager owns, that `manager_id` does NOT already
+    # own, and whose position isn't already at `manager_id`'s quota — this
+    # test is about cross-manager overlap being allowed, not about quota
+    # limits (that's covered by test_sign_player_position_quota_full_raises).
     owned_by_other = None
     for row in other_squad_players:
-        if row["id"] in owned_by_default:
+        if row["id"] in owned_by_manager:
             continue
-        if default_position_counts.get(row["position"], 0) >= SQUAD_QUOTAS[row["position"]]:
+        if manager_position_counts.get(row["position"], 0) >= SQUAD_QUOTAS[row["position"]]:
             continue
         owned_by_other = row["id"]
         break
     if owned_by_other is None:
-        pytest.skip("no room in any position 'default' doesn't already share with the other manager")
+        pytest.skip("no room in any position manager_id doesn't already share with the other manager")
 
-    sign_player(seeded_conn, "default", owned_by_other)
+    sign_player(seeded_conn, manager_id, owned_by_other)
 
     roster_ids = {
         r["player_id"]
         for r in seeded_conn.execute(
             "SELECT sp.player_id FROM squad_players sp JOIN squads s ON s.id = sp.squad_id "
-            "WHERE s.manager_id = 'default'"
+            "WHERE s.manager_id = ?",
+            (manager_id,),
         ).fetchall()
     }
     assert owned_by_other in roster_ids
 
 
 def test_sign_player_already_in_my_own_squad_raises(seeded_conn):
-    owned_id = _owned_player_id(seeded_conn, "default")
+    manager_id = _bot_manager_id(seeded_conn)
+    owned_id = _owned_player_id(seeded_conn, manager_id)
     with pytest.raises(TransferError):
-        sign_player(seeded_conn, "default", owned_id)
+        sign_player(seeded_conn, manager_id, owned_id)
 
 
 def test_sign_player_insufficient_budget_raises(seeded_conn):
-    seeded_conn.execute("UPDATE managers SET budget_remaining = 0 WHERE id = 'default'")
-    candidate_id = _not_owned_by(seeded_conn, "default")
+    manager_id = _bot_manager_id(seeded_conn)
+    seeded_conn.execute("UPDATE managers SET budget_remaining = 0 WHERE id = ?", (manager_id,))
+    candidate_id = _not_owned_by(seeded_conn, manager_id)
 
     with pytest.raises(TransferError):
-        sign_player(seeded_conn, "default", candidate_id)
+        sign_player(seeded_conn, manager_id, candidate_id)
 
 
 def test_sign_player_position_quota_full_raises(seeded_conn):
-    # "default" already has its full GK quota (2) from the initial draft.
-    candidate_gk_id = _not_owned_by(seeded_conn, "default", position="GK")
+    # every bot already has its full GK quota (2) from the initial draft.
+    manager_id = _bot_manager_id(seeded_conn)
+    candidate_gk_id = _not_owned_by(seeded_conn, manager_id, position="GK")
 
     with pytest.raises(TransferError):
-        sign_player(seeded_conn, "default", candidate_gk_id)
+        sign_player(seeded_conn, manager_id, candidate_gk_id)
 
 
 def test_release_player_not_owned_raises(seeded_conn):
-    candidate_id = _not_owned_by(seeded_conn, "default")
+    manager_id = _bot_manager_id(seeded_conn)
+    candidate_id = _not_owned_by(seeded_conn, manager_id)
     with pytest.raises(TransferError):
-        release_player(seeded_conn, "default", candidate_id)
+        release_player(seeded_conn, manager_id, candidate_id)
 
 
 def test_release_captain_clears_captain_field(seeded_conn):
-    manager_id = "default"
+    manager_id = _bot_manager_id(seeded_conn)
     squad_id = seeded_conn.execute(
         "SELECT id FROM squads WHERE manager_id = ?", (manager_id,)
     ).fetchone()["id"]

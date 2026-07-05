@@ -16,9 +16,9 @@ This is the capstone project for an agentic AI coding course. It is built entire
 
 The user runs a single Docker command (or a provided start script). A browser opens to `http://localhost:8000`. No login, no signup. They immediately see:
 
-- A pre-drafted starting squad of 15 players (auto-drafted the same way bot managers draft, so the screen is never empty)
+- An empty squad — 15 open slots shown as placeholder cards on the pitch and bench, ready to be filled from the transfer market (only the 3 AI rival managers are auto-drafted at launch; see section 6)
 - $10,000 in virtual transfer budget
-- A league table showing the user alongside three named AI rival managers — Micah "Big Spender" Richards, Jamie "The Analyst" Carragher, and Thierry "Balanced" Henry — each with a distinct drafting personality (see section 6)
+- A league table showing the user alongside three named AI rival managers — Micah "Big Spender" Richards, Jamie "The Analyst" Carragher, and Thierry "Balanced" Henry — each with a distinct drafting personality and a pre-drafted 15-player squad (see section 6)
 - A stage stepper in the header showing the current phase (starts in **Planning**)
 - A light, clean, data-rich visual identity (see the Design System plan)
 - An AI chat panel ready to assist
@@ -122,7 +122,7 @@ fantasypl/
 - **`frontend/`** is a self-contained Next.js project. It knows nothing about Python. It talks to the backend via `/api/*` endpoints and `/api/stream/*` SSE endpoints. Internal structure is up to the Frontend Engineer agent.
 - **`backend/`** is a self-contained uv project with its own `pyproject.toml`. It owns all server logic including database initialization, schema, seed data, API routes, SSE streaming, the league engine, and LLM integration. Internal structure is up to the Backend/League Engine agents.
 - **`backend/app/league/`** replaces the retired `backend/app/market/` module. It owns the player pool, squad/formation rules, round lifecycle, and the match-event simulator. Where practical, it reuses the proven patterns from the retired module (abstract interface, thread-safe cache, SSE stream factory) rather than the stock-market domain logic itself.
-- **`backend/db/`** contains schema SQL definitions and seed logic. The backend resets and rebuilds the database on every startup — creating tables and seeding fresh default data (including newly auto-drafted squads for the human manager and all bot managers) every time, regardless of what was there before.
+- **`backend/db/`** contains schema SQL definitions and seed logic. The backend resets and rebuilds the database on every startup — creating tables and seeding fresh default data (including newly auto-drafted squads for the 3 bot managers; the human manager's squad starts empty — see section 6) every time, regardless of what was there before.
 - **`db/`** at the top level is the runtime volume mount point. The SQLite file (`db/fantasypl.db`) is created here by the backend and persists across container restarts via Docker volume.
 - **`planning/`** contains project-wide documentation, including this plan. All agents reference files here as the shared contract. `planning/archive/` holds the retired FinAlly design docs, kept only as architectural reference.
 - **`test/`** contains Playwright E2E tests and supporting infrastructure (e.g., `docker-compose.test.yml`). Unit tests live within `frontend/` and `backend/` respectively, following each framework's conventions.
@@ -185,7 +185,7 @@ LLM_MOCK=false
 
 ### AI Rival Managers (Bots)
 
-Exactly three bot managers, created at first launch alongside the human manager, each with a distinct drafting personality. All three follow the exact same squad rules as the human (15-player squad, formation constraints, budget cap) — no special-cased shortcuts — they differ only in which metric they greedily optimize for when filling a required position/quota:
+Exactly three bot managers, created and auto-drafted at first launch alongside the human manager, each with a distinct drafting personality. All three follow the exact same squad rules as the human would (15-player squad, formation constraints, budget cap) — no special-cased shortcuts — they differ only in which metric they greedily optimize for when filling a required position/quota. Unlike the bots, the human manager's squad is **not** auto-drafted — My Team starts empty on every fresh season, and the user builds it up themselves through the transfer market (a deliberate deviation from this plan's original "screen is never empty" framing in section 2 — placeholder cards fill that role instead; see `docs/KNOWN_ISSUES.md` #8):
 
 | Manager | Personality | Drafting heuristic |
 |---|---|---|
@@ -204,7 +204,7 @@ Exactly three bot managers, created at first launch alongside the human manager,
 
 ### Fresh Season on Every Launch (No Cross-Restart Persistence)
 
-On every backend startup, the app unconditionally wipes and rebuilds the entire database — schema plus seed data — rather than checking whether it's already initialized. Every launch begins a brand-new season: the human manager and all 3 bots get freshly drafted squads, all points/rounds/chat history reset to nothing. This is a deliberate choice for a teaching/demo project: every classroom run starts from the same clean state, and there's no stale season data to reason about or reset by hand. This means:
+On every backend startup, the app unconditionally wipes and rebuilds the entire database — schema plus seed data — rather than checking whether it's already initialized. Every launch begins a brand-new season: all 3 bots get freshly drafted squads, the human manager gets a fresh empty squad, and all points/rounds/chat history reset to nothing. This is a deliberate choice for a teaching/demo project: every classroom run starts from the same clean state, and there's no stale season data to reason about or reset by hand. This means:
 
 - No separate migration step
 - No manual database setup
@@ -287,10 +287,10 @@ On every backend startup, the app unconditionally wipes and rebuilds the entire 
 
 ### Default Seed Data
 
-- One human manager: `id="default"`, `budget_remaining=10000.0`
+- One human manager: `id="default"`, `budget_remaining=10000.0`, an empty squad (default formation, no players — see section 6)
 - Three bot managers with fixed names/personalities: Micah "Big Spender" Richards, Jamie "The Analyst" Carragher, Thierry "Balanced" Henry (see section 6)
 - The curated player pool (6-8 clubs, ~150-200 players) loaded from a static seed file
-- A starting squad auto-drafted for the human manager and every bot manager (same heuristic for all), each in a default formation (e.g. `4-4-2`)
+- A starting squad auto-drafted for every bot manager (same heuristic for all), each in a default formation (e.g. `4-4-2`)
 - One `rounds` row at `round_index=1`, `phase="planning"`
 
 ---
@@ -536,7 +536,7 @@ The container is designed to deploy to AWS App Runner, Render, or any container 
 **Environment**: Tests run with `LLM_MOCK=true` by default for speed and determinism.
 
 **Key Scenarios**:
-- Fresh start: human manager has an auto-drafted 15-player squad, $10k initial budget context, league table shows bot managers too
+- Fresh start: human manager has an empty squad (placeholder slots), $10k initial budget, league table shows bot managers with their auto-drafted 15-player squads too
 - Sign and release a player: budget updates, squad composition updates
 - Change formation: starting XI / bench split updates correctly on the pitch view
 - Advance through a full round cycle: Planning → Live Round → Results, points and standings update

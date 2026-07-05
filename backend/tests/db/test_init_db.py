@@ -29,10 +29,11 @@ def test_reset_and_seed_loads_ninety_players(db_conn):
     assert count == 90
 
 
-def test_reset_and_seed_drafts_fifteen_players_per_manager(db_conn):
+def test_reset_and_seed_drafts_fifteen_players_for_bot_managers(db_conn):
     reset_and_seed(db_conn, rng=random.Random(1))
-    managers = db_conn.execute("SELECT id FROM managers").fetchall()
-    for manager in managers:
+    bot_managers = db_conn.execute("SELECT id FROM managers WHERE is_bot = 1").fetchall()
+    assert len(bot_managers) == 3
+    for manager in bot_managers:
         squad = db_conn.execute(
             "SELECT * FROM squads WHERE manager_id = ?", (manager["id"],)
         ).fetchone()
@@ -44,6 +45,27 @@ def test_reset_and_seed_drafts_fifteen_players_per_manager(db_conn):
         assert len(roster) == 15
         starting_count = sum(1 for r in roster if r["is_starting"] == 1)
         assert starting_count == 11
+
+
+def test_reset_and_seed_leaves_the_human_squad_empty(db_conn):
+    """Defect #8: only the 3 bots get auto-drafted — My Team starts empty so
+    the screen shows placeholders (KNOWN_ISSUES.md #3) for the user to fill
+    in themselves via the market, rather than a pre-built squad."""
+    reset_and_seed(db_conn, rng=random.Random(1))
+    squad = db_conn.execute(
+        "SELECT * FROM squads WHERE manager_id = 'default'"
+    ).fetchone()
+    assert squad is not None
+    assert squad["formation"] == "4-4-2"
+    assert squad["captain_player_id"] is None
+    roster = db_conn.execute(
+        "SELECT * FROM squad_players WHERE squad_id = ?", (squad["id"],)
+    ).fetchall()
+    assert roster == []
+    budget = db_conn.execute(
+        "SELECT budget_remaining FROM managers WHERE id = 'default'"
+    ).fetchone()["budget_remaining"]
+    assert budget == 10000.0
 
 
 def test_reset_and_seed_creates_initial_round(db_conn):

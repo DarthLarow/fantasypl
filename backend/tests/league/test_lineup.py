@@ -61,7 +61,10 @@ def test_every_squad_member_has_an_entry():
 
 def test_persist_starting_lineup_updates_db_after_a_transfer(db_conn):
     reset_and_seed(db_conn, rng=random.Random(2))
-    manager_id = "default"
+    # "default" (My Team) starts empty since defect #8 — this test is about
+    # persist_starting_lineup's general behavior, so exercise it against a
+    # bot manager, which is still auto-drafted with a full squad.
+    manager_id = db_conn.execute("SELECT id FROM managers WHERE is_bot = 1 LIMIT 1").fetchone()["id"]
     squad_id = db_conn.execute(
         "SELECT id FROM squads WHERE manager_id = ?", (manager_id,)
     ).fetchone()["id"]

@@ -11,6 +11,7 @@ from app.league.round_lifecycle import (
     is_season_complete,
     total_rounds,
 )
+from tests.helpers import sign_full_squad
 
 
 def test_get_current_round_starts_at_planning(db_conn):
@@ -22,6 +23,7 @@ def test_get_current_round_starts_at_planning(db_conn):
 
 def test_advance_from_planning_moves_to_live_round_with_events(db_conn):
     reset_and_seed(db_conn, rng=random.Random(1))
+    sign_full_squad(db_conn, "default", random.Random(1))
     result = advance_round(db_conn, rng=random.Random(2))
 
     assert result["phase"] == "live_round"
@@ -37,6 +39,7 @@ def test_advance_from_planning_moves_to_live_round_with_events(db_conn):
 
 def test_advance_from_live_round_moves_to_results_with_standings(db_conn):
     reset_and_seed(db_conn, rng=random.Random(1))
+    sign_full_squad(db_conn, "default", random.Random(1))
     advance_round(db_conn, rng=random.Random(2))
     result = advance_round(db_conn, rng=random.Random(3))
 
@@ -52,6 +55,7 @@ def test_advance_from_live_round_moves_to_results_with_standings(db_conn):
 
 def test_advance_from_results_starts_a_new_round_and_keeps_history(db_conn):
     reset_and_seed(db_conn, rng=random.Random(1))
+    sign_full_squad(db_conn, "default", random.Random(1))
     advance_round(db_conn, rng=random.Random(2))
     advance_round(db_conn, rng=random.Random(3))
     result = advance_round(db_conn, rng=random.Random(4))
@@ -69,6 +73,7 @@ def test_advance_from_results_starts_a_new_round_and_keeps_history(db_conn):
 
 def test_two_full_rounds_accumulate_total_points(db_conn):
     reset_and_seed(db_conn, rng=random.Random(1))
+    sign_full_squad(db_conn, "default", random.Random(1))
     for _ in range(3):
         advance_round(db_conn, rng=random.Random(1))  # planning -> live_round -> results -> planning
 
@@ -105,6 +110,7 @@ def test_total_rounds_is_one_round_robin_leg_for_the_seeded_pool(db_conn):
 
 def test_is_season_complete_false_until_the_final_scheduled_round_finishes(db_conn):
     reset_and_seed(db_conn, rng=random.Random(1))
+    sign_full_squad(db_conn, "default", random.Random(1))
     total = total_rounds(db_conn)
 
     assert is_season_complete(db_conn) is False
@@ -120,6 +126,7 @@ def test_is_season_complete_false_until_the_final_scheduled_round_finishes(db_co
 
 def test_advance_round_raises_season_complete_after_the_final_round(db_conn):
     reset_and_seed(db_conn, rng=random.Random(1))
+    sign_full_squad(db_conn, "default", random.Random(1))
     total = total_rounds(db_conn)
 
     for round_number in range(total):
@@ -141,6 +148,7 @@ def test_advance_round_rejects_planning_to_live_round_with_an_incomplete_squad(d
     from app.league.transfers import release_player
 
     reset_and_seed(db_conn, rng=random.Random(1))
+    sign_full_squad(db_conn, "default", random.Random(1))
 
     player_id = db_conn.execute(
         "SELECT sp.player_id FROM squad_players sp "
@@ -156,10 +164,20 @@ def test_advance_round_rejects_planning_to_live_round_with_an_incomplete_squad(d
     assert current["phase"] == "planning"
 
 
+def test_advance_round_rejects_planning_to_live_round_with_a_freshly_seeded_empty_human_squad(db_conn):
+    """Defect #8: My Team starts empty on a fresh season — this is just the
+    natural, most extreme case of the incomplete-squad guard above."""
+    reset_and_seed(db_conn, rng=random.Random(1))
+
+    with pytest.raises(IncompleteSquad):
+        advance_round(db_conn, rng=random.Random(2))
+
+
 def test_advance_round_succeeds_once_the_incomplete_squad_is_topped_back_up(db_conn):
     from app.league.transfers import release_player, sign_player
 
     reset_and_seed(db_conn, rng=random.Random(1))
+    sign_full_squad(db_conn, "default", random.Random(1))
 
     row = db_conn.execute(
         "SELECT sp.player_id, p.position FROM squad_players sp "
@@ -169,6 +187,7 @@ def test_advance_round_succeeds_once_the_incomplete_squad_is_topped_back_up(db_c
     ).fetchone()
     released_id, position = row["player_id"], row["position"]
     release_player(db_conn, "default", released_id)
+
 
     replacement_id = db_conn.execute(
         "SELECT p.id FROM players p WHERE p.position = ? AND p.id NOT IN "

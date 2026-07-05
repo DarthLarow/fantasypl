@@ -34,12 +34,17 @@ def _insert_players(conn: sqlite3.Connection, players: list[Player]) -> None:
     )
 
 
-def _persist_squad(conn: sqlite3.Connection, manager_id: str, squad: list[Player]) -> None:
+def _create_empty_squad(conn: sqlite3.Connection, manager_id: str) -> str:
     squad_id = str(uuid.uuid4())
     conn.execute(
         "INSERT INTO squads (id, manager_id, formation, captain_player_id, updated_at) VALUES (?, ?, ?, NULL, ?)",
         (squad_id, manager_id, DEFAULT_FORMATION, _now()),
     )
+    return squad_id
+
+
+def _persist_squad(conn: sqlite3.Connection, manager_id: str, squad: list[Player]) -> None:
+    squad_id = _create_empty_squad(conn, manager_id)
     lineup = compute_starting_lineup(squad, DEFAULT_FORMATION)
     conn.executemany(
         "INSERT INTO squad_players (id, squad_id, player_id, is_starting, added_at) VALUES (?, ?, ?, ?, ?)",
@@ -113,8 +118,11 @@ def reset_and_seed(conn: sqlite3.Connection, rng: random.Random | None = None) -
             squad = draft_squad(pool, STARTING_BUDGET, RANK_KEYS[bot["persona"]], TOP_N, rng)
             _persist_squad(conn, bot_ids[bot["persona"]], squad)
 
-        human_squad = draft_squad(pool, STARTING_BUDGET, RANK_KEYS["henry"], TOP_N, rng)
-        _persist_squad(conn, HUMAN_MANAGER_ID, human_squad)
+        # My Team (the human manager) starts empty on every fresh season — no
+        # auto-draft, no auto-fill; the user builds it themselves via the
+        # market (deliberate deviation from planning/PLAN.md section 2's
+        # original "never empty" screen — see docs/KNOWN_ISSUES.md #8).
+        _create_empty_squad(conn, HUMAN_MANAGER_ID)
 
         conn.execute(
             "INSERT INTO rounds (id, round_index, phase, started_at) VALUES (?, 1, 'planning', ?)",

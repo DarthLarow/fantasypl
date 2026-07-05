@@ -22,6 +22,25 @@ def client(tmp_path: Path, monkeypatch):
 
 
 @pytest.fixture
+def client_with_squad(client: TestClient, tmp_path: Path):
+    """Most squad-management/round-lifecycle/chat tests below assume the
+    human manager ("My Team") already owns a full squad — true before defect
+    #8, when it was auto-drafted just like the bots. My Team now starts empty
+    by design, so this tops it up directly against the same sqlite file the
+    app is using, mirroring what a user would otherwise do one sign at a time
+    through the market."""
+    import sqlite3
+
+    from tests.helpers import sign_full_squad
+
+    conn = sqlite3.connect(tmp_path / "test_fantasypl.db")
+    conn.row_factory = sqlite3.Row
+    sign_full_squad(conn, "default")
+    conn.close()
+    return client
+
+
+@pytest.fixture
 def live_server_url(tmp_path: Path, monkeypatch):
     """Runs the app on a real uvicorn server over a real TCP socket, for tests
     that exercise /api/stream/round.
@@ -74,14 +93,16 @@ def test_health_endpoint(client: TestClient):
     assert response.json() == {"status": "ok"}
 
 
-def test_squad_endpoint_returns_fifteen_players_for_default_manager(client: TestClient):
+def test_squad_endpoint_returns_an_empty_squad_for_a_fresh_default_manager(client: TestClient):
+    # Defect #8: My Team starts empty on every fresh season — only the 3 bots
+    # are auto-drafted; the human builds their squad themselves via the market.
     response = client.get("/api/squad", params={"manager_id": "default"})
     assert response.status_code == 200
     body = response.json()
     assert body["manager_id"] == "default"
     assert body["formation"] == "4-4-2"
-    assert len(body["players"]) == 15
-    assert sum(1 for p in body["players"] if p["is_starting"]) == 11
+    assert body["players"] == []
+    assert body["budget_remaining"] == 10000.0
 
 
 def test_squad_endpoint_404_for_unknown_manager(client: TestClient):
@@ -106,7 +127,8 @@ def test_round_endpoint_starts_at_planning(client: TestClient):
     }
 
 
-def test_advance_round_progresses_through_full_cycle(client: TestClient):
+def test_advance_round_progresses_through_full_cycle(client_with_squad: TestClient):
+    client = client_with_squad
     r1 = client.post("/api/round/advance")
     assert r1.json() == {"round_index": 1, "phase": "live_round"}
 
@@ -117,7 +139,8 @@ def test_advance_round_progresses_through_full_cycle(client: TestClient):
     assert r3.json() == {"round_index": 2, "phase": "planning"}
 
 
-def test_advance_round_returns_400_once_season_is_complete(client: TestClient):
+def test_advance_round_returns_400_once_season_is_complete(client_with_squad: TestClient):
+    client = client_with_squad
     for round_number in range(5):
         client.post("/api/round/advance")  # planning -> live_round
         client.post("/api/round/advance")  # live_round -> results
@@ -131,7 +154,8 @@ def test_advance_round_returns_400_once_season_is_complete(client: TestClient):
     assert response.status_code == 400
 
 
-def test_advance_round_returns_400_when_my_squad_is_incomplete(client: TestClient):
+def test_advance_round_returns_400_when_my_squad_is_incomplete(client_with_squad: TestClient):
+    client = client_with_squad
     owned = _owned_player(client)
     release_response = client.post("/api/squad/release", json={"player_id": owned["id"]})
     assert release_response.status_code == 200
@@ -147,7 +171,8 @@ def test_advance_round_returns_400_when_my_squad_is_incomplete(client: TestClien
     }
 
 
-def test_season_reset_starts_a_fresh_season(client: TestClient):
+def test_season_reset_starts_a_fresh_season(client_with_squad: TestClient):
+    client = client_with_squad
     for round_number in range(5):
         client.post("/api/round/advance")
         client.post("/api/round/advance")
@@ -163,8 +188,14 @@ def test_season_reset_starts_a_fresh_season(client: TestClient):
 
     assert client.get("/api/round").json() == body
 
+    # Defect #8: a season reset rebuilds My Team empty again, exactly like a
+    # fresh app launch — the squad signed during the prior season must not survive.
+    squad = client.get("/api/squad", params={"manager_id": "default"}).json()
+    assert squad["players"] == []
 
-def test_standings_endpoint_includes_total_points_after_a_round(client: TestClient):
+
+def test_standings_endpoint_includes_total_points_after_a_round(client_with_squad: TestClient):
+    client = client_with_squad
     client.post("/api/round/advance")  # planning -> live_round
     client.post("/api/round/advance")  # live_round -> results
 
@@ -175,8 +206,19 @@ def test_standings_endpoint_includes_total_points_after_a_round(client: TestClie
         assert "total_points" in row
 
 
-def test_stream_round_delivers_published_events(live_server_url: str, monkeypatch):
+def test_stream_round_delivers_published_events(live_server_url: str, monkeypatch, tmp_path: Path):
+    import sqlite3
+
+    from tests.helpers import sign_full_squad
+
     monkeypatch.setattr("app.main.PLAYBACK_SECONDS", 0.05)
+    # Defect #8: My Team starts empty — advance_round now 400s on an
+    # incomplete squad, so top it up first for this test to reach live_round.
+    conn = sqlite3.connect(tmp_path / "test_fantasypl_live.db")
+    conn.row_factory = sqlite3.Row
+    sign_full_squad(conn, "default")
+    conn.close()
+
     with httpx.Client(base_url=live_server_url, timeout=10.0) as client:
         client.post("/api/round/advance")  # publishes this round's events to the event bus
 
@@ -322,7 +364,8 @@ def _owned_player(client: TestClient, position: str | None = None) -> dict:
     return candidates[0]
 
 
-def test_release_then_sign_updates_my_squad(client: TestClient):
+def test_release_then_sign_updates_my_squad(client_with_squad: TestClient):
+    client = client_with_squad
     owned = _owned_player(client)
 
     release_response = client.post("/api/squad/release", json={"player_id": owned["id"]})
@@ -340,15 +383,17 @@ def test_release_then_sign_updates_my_squad(client: TestClient):
     assert owned["id"] not in ids
 
 
-def test_sign_player_already_in_my_squad_returns_400(client: TestClient):
+def test_sign_player_already_in_my_squad_returns_400(client_with_squad: TestClient):
+    client = client_with_squad
     owned = _owned_player(client)
     response = client.post("/api/squad/sign", json={"player_id": owned["id"]})
     assert response.status_code == 400
     assert "detail" in response.json()
 
 
-def test_sign_player_quota_full_returns_400(client: TestClient):
-    # "default" already has its full GK quota (2) from the initial draft.
+def test_sign_player_quota_full_returns_400(client_with_squad: TestClient):
+    # "default" already has its full GK quota (2) once client_with_squad tops it up.
+    client = client_with_squad
     free_gk = _free_agent(client, position="GK")
     response = client.post("/api/squad/sign", json={"player_id": free_gk["id"]})
     assert response.status_code == 400
@@ -380,7 +425,8 @@ def test_release_player_not_owned_returns_400(client: TestClient):
     assert response.status_code == 400
 
 
-def test_set_formation_changes_starting_split(client: TestClient):
+def test_set_formation_changes_starting_split(client_with_squad: TestClient):
+    client = client_with_squad
     response = client.post("/api/squad/formation", json={"formation": "5-4-1"})
     assert response.status_code == 200
     squad = response.json()
@@ -399,7 +445,8 @@ def test_squad_response_includes_captain_player_id_field(client: TestClient):
     assert "captain_player_id" in squad
 
 
-def test_set_captain_to_a_starter_succeeds(client: TestClient):
+def test_set_captain_to_a_starter_succeeds(client_with_squad: TestClient):
+    client = client_with_squad
     squad = client.get("/api/squad", params={"manager_id": "default"}).json()
     starter = next(p for p in squad["players"] if p["is_starting"])
 
@@ -408,7 +455,8 @@ def test_set_captain_to_a_starter_succeeds(client: TestClient):
     assert response.json()["captain_player_id"] == starter["id"]
 
 
-def test_set_captain_to_a_benched_player_returns_400(client: TestClient):
+def test_set_captain_to_a_benched_player_returns_400(client_with_squad: TestClient):
+    client = client_with_squad
     squad = client.get("/api/squad", params={"manager_id": "default"}).json()
     benched = next(p for p in squad["players"] if not p["is_starting"])
 
@@ -422,7 +470,8 @@ def test_set_captain_to_a_player_not_in_my_squad_returns_400(client: TestClient)
     assert response.status_code == 400
 
 
-def test_rotate_swaps_starting_status_within_same_position(client: TestClient):
+def test_rotate_swaps_starting_status_within_same_position(client_with_squad: TestClient):
+    client = client_with_squad
     squad = client.get("/api/squad", params={"manager_id": "default"}).json()
     position = next(p["position"] for p in squad["players"] if p["is_starting"])
     starter = next(
@@ -442,7 +491,8 @@ def test_rotate_swaps_starting_status_within_same_position(client: TestClient):
     assert updated[starter["id"]] is False
 
 
-def test_rotate_different_positions_returns_400(client: TestClient):
+def test_rotate_different_positions_returns_400(client_with_squad: TestClient):
+    client = client_with_squad
     squad = client.get("/api/squad", params={"manager_id": "default"}).json()
     starter = next(p for p in squad["players"] if p["is_starting"])
     benched_other_position = next(
@@ -456,10 +506,11 @@ def test_rotate_different_positions_returns_400(client: TestClient):
     assert response.status_code == 400
 
 
-def test_rotate_player_in_already_starting_returns_400(client: TestClient):
+def test_rotate_player_in_already_starting_returns_400(client_with_squad: TestClient):
     # Default formation is 4-4-2: DEF/MID/FWD each have 2+ starters, so this
     # always finds a same-position pair (unlike naively taking the first two
     # starters, which could both land on the single GK slot).
+    client = client_with_squad
     squad = client.get("/api/squad", params={"manager_id": "default"}).json()
     starters_by_position: dict[str, list[dict]] = {}
     for p in squad["players"]:
@@ -471,7 +522,8 @@ def test_rotate_player_in_already_starting_returns_400(client: TestClient):
     assert response.status_code == 400
 
 
-def test_rotate_player_not_in_my_squad_returns_400(client: TestClient):
+def test_rotate_player_not_in_my_squad_returns_400(client_with_squad: TestClient):
+    client = client_with_squad
     squad = client.get("/api/squad", params={"manager_id": "default"}).json()
     starter = next(p for p in squad["players"] if p["is_starting"])
     outside_player = _free_agent(client, position=starter["position"])
@@ -535,7 +587,8 @@ def test_squad_history_empty_before_any_round_completes(client: TestClient):
     assert response.json() == {"history": []}
 
 
-def test_squad_history_returns_points_after_a_round(client: TestClient):
+def test_squad_history_returns_points_after_a_round(client_with_squad: TestClient):
+    client = client_with_squad
     client.post("/api/round/advance")  # planning -> live_round
     client.post("/api/round/advance")  # live_round -> results
 
@@ -549,7 +602,8 @@ def test_squad_history_returns_points_after_a_round(client: TestClient):
     assert "total_points" in entry
 
 
-def test_squad_history_orders_by_round_index_ascending(client: TestClient):
+def test_squad_history_orders_by_round_index_ascending(client_with_squad: TestClient):
+    client = client_with_squad
     for _ in range(6):  # planning->live->results->planning, twice over
         client.post("/api/round/advance")
 
@@ -559,9 +613,10 @@ def test_squad_history_orders_by_round_index_ascending(client: TestClient):
     assert len(indices) == 2
 
 
-def test_chat_captain_trigger_sets_a_real_captain(client: TestClient, monkeypatch):
+def test_chat_captain_trigger_sets_a_real_captain(client_with_squad: TestClient, monkeypatch):
     # Force the mock to name a real starter instead of the generic
     # "Mock Captain" placeholder, so this test can assert a real state change.
+    client = client_with_squad
     squad = client.get("/api/squad", params={"manager_id": "default"}).json()
     starter = next(p for p in squad["players"] if p["is_starting"])
 
@@ -587,7 +642,8 @@ def test_chat_unresolvable_player_name_is_reported_as_an_error_not_a_crash(clien
     assert len(body["errors"]) >= 1
 
 
-def test_chat_rotation_trigger_swaps_a_real_bench_starter_pair(client: TestClient, monkeypatch):
+def test_chat_rotation_trigger_swaps_a_real_bench_starter_pair(client_with_squad: TestClient, monkeypatch):
+    client = client_with_squad
     squad = client.get("/api/squad", params={"manager_id": "default"}).json()
     # Find a position with both a starter and a bench player to rotate.
     by_position: dict[str, list[dict]] = {}
