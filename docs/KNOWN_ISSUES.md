@@ -144,9 +144,11 @@ Fixed with `GET /api/squad/history?manager_id=` accepting any manager (was hardc
 
 Fixed with `table-fixed` and an explicit width on every column except Player (which takes the remaining space), plus `truncate`/`min-w-0` on the name/club cell so long values clip instead of overflowing. Verified visually — column x-positions are identical between the All and Watchlist tabs.
 
-### 20. Captain badge is clipped to about a quarter of the icon
+### 20. ✅ FIXED — Captain badge is clipped to about a quarter of the icon
 
 `frontend/components/TeamBlock.tsx`'s `PlayerCard` renders the captain "C" badge as `absolute -top-2.5 -right-2` on a card with `overflow-hidden` — the badge's negative offset pushes most of it outside the card's clipped bounds, so only a sliver is visible instead of the full circular badge.
+
+**Root cause**: the card's own `overflow-hidden` existed only to clip the colored name/club header strip's square corners to match the card's `rounded-lg` — it wasn't meant to clip the badge, which just happened to be a sibling inside the same clipped box. Fixed by moving `overflow-hidden` (plus a matching `rounded-t-lg`) onto just that header strip div, freeing the outer card to render the badge in full. Verified via a regression test asserting the card's className no longer contains `overflow-hidden` and that the badge is still a descendant of the card.
 
 ### 21. ✅ FIXED — "Calculate Results" required a manual click even after the match finished playing
 
@@ -188,20 +190,28 @@ Discussed with the user: rather than force an equivalence the schema can't actua
 
 ## Fourth batch (found after the first 25 were addressed)
 
-### 26. Squad Heatmap: revise tile sizing/coloring to price-driven size + vivid points-based color
+### 26. ✅ FIXED — Squad Heatmap: revise tile sizing/coloring to price-driven size + vivid points-based color
 
 Per user request, revise `frontend/components/AnalyticsPanel.tsx`'s heatmap encoding from the #24 fix: tile **size** should scale with player **price** instead of points (currently `tierRowSpan()` scales to points-relative-to-squad-max); tile **color** should stay driven by points, but as a vivid 3-way scale — lowest scorer in the squad → most vivid red, a mid-range scorer → vivid yellow, the top scorer → vivid green — rather than the current fixed absolute point thresholds (`>=8` / `>=4` / else) using muted "tint" background classes.
 
-### 27. Manager tab list reorders as points change — should stay in a fixed order
+Fixed: `tierRowSpan()` now takes `player.price`/`maxPlayerPrice` instead of points; `bandClass()` now takes `(points, minPlayerPoints, maxPlayerPoints)` and maps the squad-relative ratio to `bg-negative`/`bg-caution-bright`/`bg-positive-strong` (vivid tokens from `globals.css`, not the `-tint` pastels), with a neutral fallback when every player is tied (no meaningful low/high to contrast). Verified live: top scorer's tile is visibly the largest (price-driven) and green; a 0-point tile is small and red.
+
+### 27. ✅ FIXED — Manager tab list reorders as points change — should stay in a fixed order
 
 `frontend/components/TeamBlock.tsx`'s manager-selector tabs (My Team + 3 bots) are driven by the `managers` prop, which is the rank-sorted `standings` array — so the tab order visibly shuffles round to round as total points change. User wants a fixed, stable order instead: the human manager ("My Team") always first, then the three bots in a stable order that never changes with standings.
 
-### 28. Round can be started without a captain selected
+Fixed by sorting into `orderedManagers` (human first, then bots alphabetically by name) before rendering the tab list, mirroring the same fixed-order pattern `AnalyticsPanel.tsx` already used for its chart legend/line colors. Verified with a test that re-renders the same managers under two different rank orderings and asserts the tab order never changes.
+
+### 28. ✅ FIXED — Round can be started without a captain selected
 
 `POST /api/round/advance`'s `planning -> live_round` validation currently checks squad size (15 players) but not that a captain is set. A round can start with `captain_player_id` still `null`, silently losing the captain-doubling bonus for that round with no warning to the user.
 
-### 29. Duplicate the budget-remaining readout in the Transfer Market panel
+Fixed in `backend/app/league/round_lifecycle.py`: a new `_find_manager_without_captain()` check (mirroring the existing `_find_incomplete_squad()` shape) raises `NoCaptainSet` right after the quota check, mapped to a 400 in `main.py` the same way. `sign_full_squad` (test helper) now also assigns a captain, since it's meant to produce a squad that's actually round-ready. Verified live: signed a full 15-player squad with no captain, clicked "Start Round" — got "Your squad has no captain — pick one before starting the round" in the header, round stayed on Planning; picking a captain and retrying advanced normally.
+
+*(While verifying this fix, discovered an unrelated leftover Docker container occupying port 8000 that was intercepting some local requests — see session note; not a code defect.)*
+
+### 29. ✅ FIXED — Duplicate the budget-remaining readout in the Transfer Market panel
 
 Budget remaining is currently only shown in the header (`HeaderSeasonControl`). User wants it also shown in the Transfer Market panel's top-right corner, so budget is visible while browsing/signing players without looking back up at the header.
 
-Also picking up **#20** (captain badge still clipped to about a quarter of the icon, logged in the second batch, not yet fixed) as part of this pass since the user re-reported it.
+Fixed by adding a `budgetRemaining` prop to `TransferMarket`, rendered top-right of its header row, wired from the same `humanBudget` value `page.tsx` already computed for the header. Verified live.
