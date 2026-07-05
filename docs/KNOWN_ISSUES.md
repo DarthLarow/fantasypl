@@ -132,9 +132,11 @@ The header's contextual action button should still show the correct current-stag
 
 Fixed with `GET /api/squad/history?manager_id=` accepting any manager (was hardcoded to the human), `page.tsx` fetching every manager's history in parallel, and `AnalyticsPanel` plotting one polyline per manager with a legend plus labeled/ticked axes. Colors are assigned by a fixed human-first-then-alphabetical order so they stay stable as standings reorder by rank. Verified visually through two completed rounds — all four lines, legend, and axis labels render correctly.
 
-### 19. Transfer market table jumps when switching between All and Watchlist tabs
+### 19. ✅ FIXED — Transfer market table jumps when switching between All and Watchlist tabs
 
 `frontend/components/TransferMarket.tsx` — column widths aren't fixed, so switching tabs (which changes the row content) reflows the `<table>`'s column widths and visibly shifts the whole table. Needs fixed column widths (e.g. `table-fixed` with explicit widths) so tab switches don't reflow.
+
+Fixed with `table-fixed` and an explicit width on every column except Player (which takes the remaining space), plus `truncate`/`min-w-0` on the name/club cell so long values clip instead of overflowing. Verified visually — column x-positions are identical between the All and Watchlist tabs.
 
 ### 20. Captain badge is clipped to about a quarter of the icon
 
