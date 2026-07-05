@@ -10,6 +10,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from app.db import chat_repository
 from app.db.connection import get_connection
 from app.db.init_db import reset_and_seed
 from app.league import lineup, squad_management, transfers
@@ -22,12 +23,18 @@ from app.league.round_lifecycle import (
     total_rounds,
 )
 from app.live.event_bus import event_bus
+from app.llm import context as llm_context
+from app.llm.client import call_llm
 
 HUMAN_MANAGER_ID = "default"
 
 
 class PlayerIdRequest(BaseModel):
     player_id: str
+
+
+class ChatRequest(BaseModel):
+    message: str
 
 
 class FormationRequest(BaseModel):
@@ -337,6 +344,132 @@ def create_app() -> FastAPI:
                     for row in rows
                 ]
             }
+        finally:
+            conn.close()
+
+    @app.post("/api/chat")
+    def post_chat(body: ChatRequest) -> dict:
+        conn = get_connection()
+        try:
+            chat_repository.save_message(conn, HUMAN_MANAGER_ID, "user", body.message)
+
+            squad_context = llm_context.build_squad_context(conn, HUMAN_MANAGER_ID)
+            system_prompt = llm_context.build_system_prompt(squad_context)
+            history = chat_repository.load_recent_messages(conn, HUMAN_MANAGER_ID, limit=10)
+            messages = [{"role": "system", "content": system_prompt}, *history]
+
+            llm_response = call_llm(messages)
+
+            errors: list[str] = []
+            applied_transfers: list[dict] = []
+            applied_rotations: list[dict] = []
+            applied_captain_id: str | None = None
+            applied_formation: str | None = None
+
+            squad_id = conn.execute(
+                "SELECT id FROM squads WHERE manager_id = ?", (HUMAN_MANAGER_ID,)
+            ).fetchone()["id"]
+
+            def _find_in_squad(name: str) -> str | None:
+                row = conn.execute(
+                    """
+                    SELECT p.id FROM squad_players sp
+                    JOIN players p ON p.id = sp.player_id
+                    WHERE sp.squad_id = ? AND LOWER(p.name) = LOWER(?)
+                    """,
+                    (squad_id, name),
+                ).fetchone()
+                return row["id"] if row else None
+
+            def _find_in_pool(name: str) -> str | None:
+                row = conn.execute(
+                    "SELECT id FROM players WHERE LOWER(name) = LOWER(?)", (name,)
+                ).fetchone()
+                return row["id"] if row else None
+
+            any_transfer_succeeded = False
+            for transfer in llm_response.transfers:
+                out_id = _find_in_squad(transfer.player_out_name)
+                in_id = _find_in_pool(transfer.player_in_name)
+                if out_id is None:
+                    errors.append(f"Could not find player named '{transfer.player_out_name}'")
+                    continue
+                if in_id is None:
+                    errors.append(f"Could not find player named '{transfer.player_in_name}'")
+                    continue
+                try:
+                    transfers.release_player(conn, HUMAN_MANAGER_ID, out_id)
+                    transfers.sign_player(conn, HUMAN_MANAGER_ID, in_id)
+                except transfers.TransferError as exc:
+                    errors.append(str(exc))
+                    continue
+                any_transfer_succeeded = True
+                applied_transfers.append(
+                    {"player_out": transfer.player_out_name, "player_in": transfer.player_in_name}
+                )
+            if any_transfer_succeeded:
+                lineup.persist_starting_lineup(conn, HUMAN_MANAGER_ID)
+
+            for rotation in llm_response.rotations:
+                in_id = _find_in_squad(rotation.player_in_name)
+                out_id = _find_in_squad(rotation.player_out_name)
+                if in_id is None:
+                    errors.append(f"Could not find player named '{rotation.player_in_name}'")
+                    continue
+                if out_id is None:
+                    errors.append(f"Could not find player named '{rotation.player_out_name}'")
+                    continue
+                try:
+                    squad_management.rotate(conn, HUMAN_MANAGER_ID, in_id, out_id)
+                except squad_management.SquadManagementError as exc:
+                    errors.append(str(exc))
+                    continue
+                applied_rotations.append(
+                    {"player_in": rotation.player_in_name, "player_out": rotation.player_out_name}
+                )
+
+            if llm_response.captain_name is not None:
+                captain_id = _find_in_squad(llm_response.captain_name)
+                if captain_id is None:
+                    errors.append(f"Could not find player named '{llm_response.captain_name}'")
+                else:
+                    try:
+                        squad_management.set_captain(conn, HUMAN_MANAGER_ID, captain_id)
+                        applied_captain_id = captain_id
+                    except squad_management.SquadManagementError as exc:
+                        errors.append(str(exc))
+
+            if llm_response.formation is not None:
+                try:
+                    squad_management.set_formation(conn, HUMAN_MANAGER_ID, llm_response.formation)
+                    applied_formation = llm_response.formation
+                except squad_management.SquadManagementError as exc:
+                    errors.append(str(exc))
+
+            result = {
+                "message": llm_response.message,
+                "transfers": applied_transfers,
+                "rotations": applied_rotations,
+                "captain_player_id": applied_captain_id,
+                "formation": applied_formation,
+                "errors": errors,
+            }
+
+            chat_repository.save_message(
+                conn,
+                HUMAN_MANAGER_ID,
+                "assistant",
+                llm_response.message,
+                actions={
+                    "transfers": applied_transfers,
+                    "rotations": applied_rotations,
+                    "captain_player_id": applied_captain_id,
+                    "formation": applied_formation,
+                    "errors": errors,
+                },
+            )
+
+            return result
         finally:
             conn.close()
 

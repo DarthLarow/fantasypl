@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 def client(tmp_path: Path, monkeypatch):
     db_file = tmp_path / "test_fantasypl.db"
     monkeypatch.setenv("FINALLY_DB_PATH", str(db_file))
+    monkeypatch.setenv("LLM_MOCK", "true")
     from app.main import create_app
 
     with TestClient(create_app()) as test_client:
@@ -540,3 +541,101 @@ def test_squad_history_orders_by_round_index_ascending(client: TestClient):
     indices = [entry["round_index"] for entry in response.json()["history"]]
     assert indices == sorted(indices)
     assert len(indices) == 2
+
+
+def test_chat_captain_trigger_sets_a_real_captain(client: TestClient, monkeypatch):
+    # Force the mock to name a real starter instead of the generic
+    # "Mock Captain" placeholder, so this test can assert a real state change.
+    squad = client.get("/api/squad", params={"manager_id": "default"}).json()
+    starter = next(p for p in squad["players"] if p["is_starting"])
+
+    def fake_call_llm(messages):
+        from app.llm.schema import ChatResponse
+
+        return ChatResponse(message="Captain set.", captain_name=starter["name"])
+
+    monkeypatch.setattr("app.main.call_llm", fake_call_llm)
+
+    response = client.post("/api/chat", json={"message": "who should captain?"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["captain_player_id"] == starter["id"]
+    assert body["errors"] == []
+
+
+def test_chat_unresolvable_player_name_is_reported_as_an_error_not_a_crash(client: TestClient):
+    response = client.post("/api/chat", json={"message": "please sign someone for me"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["transfers"] == []
+    assert len(body["errors"]) >= 1
+
+
+def test_chat_rotation_trigger_swaps_a_real_bench_starter_pair(client: TestClient, monkeypatch):
+    squad = client.get("/api/squad", params={"manager_id": "default"}).json()
+    # Find a position with both a starter and a bench player to rotate.
+    by_position: dict[str, list[dict]] = {}
+    for p in squad["players"]:
+        by_position.setdefault(p["position"], []).append(p)
+    position = next(
+        pos for pos, players in by_position.items()
+        if any(p["is_starting"] for p in players) and any(not p["is_starting"] for p in players)
+    )
+    starter = next(p for p in by_position[position] if p["is_starting"])
+    benched = next(p for p in by_position[position] if not p["is_starting"])
+
+    def fake_call_llm(messages):
+        from app.llm.schema import ChatResponse, Rotation
+
+        return ChatResponse(
+            message="Rotation suggested.",
+            rotations=[Rotation(player_in_name=benched["name"], player_out_name=starter["name"])],
+        )
+
+    monkeypatch.setattr("app.main.call_llm", fake_call_llm)
+
+    response = client.post("/api/chat", json={"message": "move someone into the starting XI"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["errors"] == []
+    assert body["rotations"] == [{"player_in": benched["name"], "player_out": starter["name"]}]
+
+    updated = client.get("/api/squad", params={"manager_id": "default"}).json()
+    statuses = {p["id"]: p["is_starting"] for p in updated["players"]}
+    assert statuses[benched["id"]] is True
+    assert statuses[starter["id"]] is False
+
+
+def test_chat_formation_trigger_changes_formation(client: TestClient):
+    response = client.post("/api/chat", json={"message": "change my formation please"})
+    assert response.status_code == 200
+    assert response.json()["formation"] == "3-4-3"
+
+    squad = client.get("/api/squad", params={"manager_id": "default"}).json()
+    assert squad["formation"] == "3-4-3"
+
+
+def test_chat_persists_user_and_assistant_messages(client: TestClient):
+    client.post("/api/chat", json={"message": "hello there"})
+
+    from app.db.chat_repository import load_recent_messages
+    from app.db.connection import get_connection
+
+    conn = get_connection()
+    try:
+        messages = load_recent_messages(conn, "default", limit=10)
+    finally:
+        conn.close()
+
+    assert any(m["role"] == "user" and m["content"] == "hello there" for m in messages)
+    assert any(m["role"] == "assistant" for m in messages)
+
+
+def test_chat_plain_message_returns_no_actions(client: TestClient):
+    response = client.post("/api/chat", json={"message": "how is my team doing?"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["transfers"] == []
+    assert body["rotations"] == []
+    assert body["captain_player_id"] is None or isinstance(body["captain_player_id"], str)
+    assert body["errors"] == []
