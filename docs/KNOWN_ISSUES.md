@@ -44,9 +44,11 @@ Fixed by deriving assists from actual goals: each goal may (75% of the time) be 
 
 Fixed with a `resetEvents()` exposed from the hook, called from `page.tsx` right as `planning → live_round` begins and on season reset. Verified manually: round 1 built up 43 events, then round 2's live round started fresh at 0 events / 0-0 scorelines.
 
-### 7. Bench container collapses awkwardly when empty
+### 7. ✅ FIXED — Bench container left an ugly white gap around its edges
 
-`frontend/components/TeamBlock.tsx` (~line 280, the bench `<div className="m-6 mt-0 p-4 ...">` wrapping the "Drag a bench card onto a same-position starter to rotate" strip) shrinks to fit when there are no bench players, leaving an ugly empty white gap in its parent container instead of holding a consistent minimum height/placeholder state.
+`frontend/components/TeamBlock.tsx` — the bench `<div>` used `m-6 mt-0` (margin on three sides) while the pitch above it was full-bleed padding-only, so the bench's own `bg-surface-sunken` box always sat smaller than its white `bg-surface` parent, showing a white gap on the bench's left/right/bottom edges (worst when the bench was short, but visible regardless of bench size).
+
+Fixed by merging pitch rows and bench into one padded container with a single gradient background (pitch green fading into the bench's lavender), no margin anywhere, so the section's own rounded corners clip a uniform bottom edge. Verified visually.
 
 ### 8. Fresh start / season reset shows a pre-drafted squad instead of an empty one
 
