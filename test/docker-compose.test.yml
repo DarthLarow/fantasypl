@@ -1,0 +1,23 @@
+services:
+  fantasypl:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - LLM_MOCK=true
+    tmpfs:
+      - /app/db
+
+  playwright:
+    image: mcr.microsoft.com/playwright:v1.48.0-jammy
+    working_dir: /e2e
+    volumes:
+      - ./:/e2e
+    depends_on:
+      - fantasypl
+    environment:
+      - BASE_URL=http://fantasypl:8000
+    command: >
+      sh -c "npm ci && npx wait-on http://fantasypl:8000/api/health && npm test"
