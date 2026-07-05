@@ -173,14 +173,18 @@ export function TransferMarket({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-sm" aria-label="Transfer market">
+        {/* table-fixed + explicit widths on every column: without this, the
+            browser recomputes optimal column widths from each tab's actual
+            row content, so switching All <-> Watchlist (a different set of
+            rows) visibly reflowed/jumped the whole table. */}
+        <table className="w-full text-sm table-fixed" aria-label="Transfer market">
           <thead>
             <tr>
               <th
                 role="columnheader"
                 aria-label="Player"
                 onClick={() => handleSort("name")}
-                className={`text-left ${headerClass("name")}`}
+                className={`w-auto text-left ${headerClass("name")}`}
               >
                 Player <span className={chevClass("name")}>{chev("name")}</span>
               </th>
@@ -188,7 +192,7 @@ export function TransferMarket({
                 role="columnheader"
                 aria-label="Price"
                 onClick={() => handleSort("price")}
-                className={`text-right ${headerClass("price")}`}
+                className={`w-24 text-right ${headerClass("price")}`}
               >
                 Price <span className={chevClass("price")}>{chev("price")}</span>
               </th>
@@ -196,21 +200,21 @@ export function TransferMarket({
                 role="columnheader"
                 aria-label="Points"
                 onClick={() => handleSort("season_points")}
-                className={`text-right ${headerClass("season_points")}`}
+                className={`w-24 text-right ${headerClass("season_points")}`}
               >
                 Points <span className={chevClass("season_points")}>{chev("season_points")}</span>
               </th>
               <th
                 role="columnheader"
                 aria-label="Watchlist"
-                className="text-center px-4 py-3 font-mono text-2xs uppercase tracking-wider text-text-muted"
+                className="w-16 text-center px-4 py-3 font-mono text-2xs uppercase tracking-wider text-text-muted"
               >
                 ★
               </th>
               <th
                 role="columnheader"
                 aria-label="Sign"
-                className="text-center px-4 py-3 font-mono text-2xs uppercase tracking-wider text-text-muted"
+                className="w-24 text-center px-4 py-3 font-mono text-2xs uppercase tracking-wider text-text-muted"
               >
                 Sign
               </th>
@@ -232,17 +236,17 @@ export function TransferMarket({
                   }`}
                 >
                   <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <span
                         className={`w-[30px] h-[30px] rounded-sm inline-flex items-center justify-center font-display font-black text-2xs text-text-inverse flex-none ${POSITION_BG[player.position]}`}
                       >
                         {player.position}
                       </span>
-                      <span className="flex flex-col gap-0.5">
-                        <span className="font-display font-bold text-sm uppercase tracking-tight text-text-primary">
+                      <span className="flex flex-col gap-0.5 min-w-0">
+                        <span className="font-display font-bold text-sm uppercase tracking-tight text-text-primary truncate">
                           {player.name}
                         </span>
-                        <span className="font-mono text-2xs text-text-muted uppercase">{player.club}</span>
+                        <span className="font-mono text-2xs text-text-muted uppercase truncate">{player.club}</span>
                       </span>
                     </div>
                   </td>
