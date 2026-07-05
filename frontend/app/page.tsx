@@ -50,6 +50,7 @@ export default function Home() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [positionFilter, setPositionFilter] = useState<PositionFilter>("ALL");
   const marketRef = useRef<HTMLDivElement>(null);
+  const liveMatchesRef = useRef<HTMLDivElement>(null);
 
   const { events, connectionStatus, resetEvents } = useRoundStream();
 
@@ -130,8 +131,14 @@ export default function Home() {
     // planning -> live_round is the only transition that starts a new live
     // simulation — clear the previous round's leftover events (stale scores
     // and feed entries) as early as possible, before this round's events
-    // start arriving over the already-open SSE connection.
+    // start arriving over the already-open SSE connection. Scroll to the
+    // Live Matches block right away too, before advanceRound() resolves and
+    // events start streaming in, so the user is already looking at the
+    // right place when the "match" kicks off.
     const startingNewLiveRound = round?.phase === "planning";
+    if (startingNewLiveRound) {
+      liveMatchesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
     await advanceRound();
     if (startingNewLiveRound) resetEvents();
     const [roundRes, standingsRes, fixturesRes, squadRes] = await Promise.all([
@@ -212,7 +219,9 @@ export default function Home() {
             onEmptySlotClick={handleEmptySlotClick}
           />
 
-          <LiveMatches fixtures={fixtures} events={events} players={players} />
+          <div ref={liveMatchesRef}>
+            <LiveMatches fixtures={fixtures} events={events} players={players} />
+          </div>
           <AnalyticsPanel squad={squad} standings={standings} history={history} playerPoints={playerPoints} />
 
           <div ref={marketRef}>
