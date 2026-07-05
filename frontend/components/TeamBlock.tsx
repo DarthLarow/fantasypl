@@ -18,6 +18,7 @@ interface TeamBlockProps {
 }
 
 const POSITION_ORDER: Position[] = ["GK", "DEF", "MID", "FWD"];
+const HUMAN_MANAGER_ID = "default";
 
 const POSITION_BG: Record<Position, string> = {
   GK: "bg-pos-gk",
@@ -66,7 +67,7 @@ function PlayerCard({
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
-      className={`relative w-[158px] bg-surface border rounded-lg shadow-md overflow-hidden transition-shadow ${
+      className={`relative w-[158px] bg-surface border rounded-lg shadow-md transition-shadow ${
         clickable ? "cursor-pointer" : draggable ? "cursor-grab active:cursor-grabbing" : ""
       } ${
         isDragOver
@@ -95,7 +96,7 @@ function PlayerCard({
         </button>
       )}
       <div
-        className={`pr-3 py-2 flex flex-col gap-0.5 text-text-on-brand ${POSITION_BG[player.position]} ${
+        className={`pr-3 py-2 flex flex-col gap-0.5 text-text-on-brand rounded-t-lg overflow-hidden ${POSITION_BG[player.position]} ${
           isOwnSquad && onRelease ? "pl-7" : "pl-3"
         }`}
       >
@@ -177,6 +178,15 @@ export function TeamBlock({
     ...orderedPlayerIds.filter((id) => currentIdSet.has(id)),
     ...currentIds.filter((id) => !orderedPlayerIds.includes(id)),
   ];
+
+  // Fixed tab order — human manager first, then bots alphabetically by
+  // name — independent of the rank-based order the `managers` (standings)
+  // prop arrives in, so tabs don't visibly reshuffle as points change (#27).
+  const orderedManagers = managers.slice().sort((a, b) => {
+    if (a.manager_id === HUMAN_MANAGER_ID) return -1;
+    if (b.manager_id === HUMAN_MANAGER_ID) return 1;
+    return a.name.localeCompare(b.name);
+  });
   const orderedPlayers = orderedIds
     .map((id) => squad.players.find((p) => p.id === id))
     .filter((p): p is SquadPlayer => !!p);
@@ -275,8 +285,8 @@ export function TeamBlock({
     <section className="bg-surface rounded-xl border border-border shadow-md overflow-hidden">
       <div className="p-4 flex flex-col gap-4 border-b border-border-muted">
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Manager">
-          {managers.map((manager) => {
-            const label = manager.manager_id === "default" ? "My Team" : manager.name;
+          {orderedManagers.map((manager) => {
+            const label = manager.manager_id === HUMAN_MANAGER_ID ? "My Team" : manager.name;
             const isActive = manager.manager_id === selectedManagerId;
             return (
               <button

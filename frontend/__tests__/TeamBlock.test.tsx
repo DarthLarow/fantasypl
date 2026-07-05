@@ -43,6 +43,56 @@ const managers: StandingsEntry[] = [
 ];
 
 describe("TeamBlock", () => {
+  it("keeps manager tabs in a fixed order (My Team first, then bots stable) regardless of standings rank (#27)", () => {
+    const rankSorted: StandingsEntry[] = [
+      { manager_id: "bot-2", name: "Zed Bot", is_bot: true, budget_remaining: 100, total_points: 30 },
+      { manager_id: "bot-1", name: "Ada Bot", is_bot: true, budget_remaining: 100, total_points: 20 },
+      { manager_id: "default", name: "You", is_bot: false, budget_remaining: 500, total_points: 5 },
+    ];
+    const { rerender } = render(
+      <TeamBlock
+        managers={rankSorted} selectedManagerId="default" onSelectManager={jest.fn()}
+        squad={squad} isOwnSquad={true}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()} onRelease={jest.fn()}
+      />
+    );
+    const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
+    expect(tabs[0]).toBe("My Team");
+    expect(tabs.slice(1)).toEqual(["Ada Bot", "Zed Bot"]);
+
+    // Re-render with the SAME managers but reordered by rank (as if points
+    // changed) — the tab order must not move.
+    const reRanked: StandingsEntry[] = [
+      { manager_id: "bot-1", name: "Ada Bot", is_bot: true, budget_remaining: 100, total_points: 99 },
+      { manager_id: "default", name: "You", is_bot: false, budget_remaining: 500, total_points: 50 },
+      { manager_id: "bot-2", name: "Zed Bot", is_bot: true, budget_remaining: 100, total_points: 1 },
+    ];
+    rerender(
+      <TeamBlock
+        managers={reRanked} selectedManagerId="default" onSelectManager={jest.fn()}
+        squad={squad} isOwnSquad={true}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()} onRelease={jest.fn()}
+      />
+    );
+    const tabsAfter = screen.getAllByRole("tab").map((t) => t.textContent);
+    expect(tabsAfter[0]).toBe("My Team");
+    expect(tabsAfter.slice(1)).toEqual(["Ada Bot", "Zed Bot"]);
+  });
+
+  it("doesn't clip the captain badge inside the card's own overflow-hidden (#20)", () => {
+    render(
+      <TeamBlock
+        managers={managers} selectedManagerId="default" onSelectManager={jest.fn()}
+        squad={squad} isOwnSquad={true}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()} onRelease={jest.fn()}
+      />
+    );
+    const card = cardFor("Starter One");
+    expect(card.className).not.toContain("overflow-hidden");
+    const badge = screen.getByText("C");
+    expect(card).toContainElement(badge);
+  });
+
   it("shows the formation selector and drag affordance for the own squad", () => {
     render(
       <TeamBlock
