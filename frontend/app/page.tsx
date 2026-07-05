@@ -47,7 +47,7 @@ export default function Home() {
   const [standings, setStandings] = useState<StandingsEntry[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
 
-  const { events, connectionStatus } = useRoundStream();
+  const { events, connectionStatus, resetEvents } = useRoundStream();
 
   const loadAll = useCallback(async () => {
     const [roundRes, fixturesRes, squadRes, playersRes, standingsRes, historyRes] = await Promise.all([
@@ -123,7 +123,13 @@ export default function Home() {
   };
 
   const handleAdvance = async () => {
+    // planning -> live_round is the only transition that starts a new live
+    // simulation — clear the previous round's leftover events (stale scores
+    // and feed entries) as early as possible, before this round's events
+    // start arriving over the already-open SSE connection.
+    const startingNewLiveRound = round?.phase === "planning";
     await advanceRound();
+    if (startingNewLiveRound) resetEvents();
     const [roundRes, standingsRes, fixturesRes, squadRes] = await Promise.all([
       getRound(),
       getStandings(),
@@ -143,6 +149,7 @@ export default function Home() {
 
   const handleReset = async () => {
     await resetSeason();
+    resetEvents();
     await loadAll();
   };
 

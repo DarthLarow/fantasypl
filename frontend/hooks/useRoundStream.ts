@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { API_BASE } from "@/lib/api";
 import type { RoundEvent } from "@/lib/types";
 
@@ -23,5 +23,7 @@ export function useRoundStream() {
     return () => source.close();
   }, []);
 
-  return { events, connectionStatus };
+  const resetEvents = useCallback(() => setEvents([]), []);
+
+  return { events, connectionStatus, resetEvents };
 }

@@ -47,4 +47,19 @@ describe("useRoundStream", () => {
     });
     expect(result.current.connectionStatus).toBe("reconnecting");
   });
+
+  it("clears accumulated events when resetEvents is called", () => {
+    const { result } = renderHook(() => useRoundStream());
+    const event = { player_id: "p1", player_name: "Saka", event_type: "goal", points: 4, minute: 23, occurred_at: "now" };
+
+    act(() => {
+      MockEventSource.instances[0].onmessage?.({ data: JSON.stringify(event) } as MessageEvent);
+    });
+    expect(result.current.events).toEqual([event]);
+
+    act(() => {
+      result.current.resetEvents();
+    });
+    expect(result.current.events).toEqual([]);
+  });
 });
