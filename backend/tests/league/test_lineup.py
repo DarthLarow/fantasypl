@@ -3,7 +3,7 @@ import random
 import pytest
 
 from app.db.init_db import reset_and_seed
-from app.league.lineup import compute_starting_lineup, persist_starting_lineup
+from app.league.lineup import compute_starting_lineup, persist_starting_lineup, promote_if_slot_open
 from app.league.models import Player
 from app.league.transfers import release_player, sign_player
 
@@ -91,3 +91,81 @@ def test_persist_starting_lineup_updates_db_after_a_transfer(db_conn):
         (squad_id,),
     ).fetchone()["c"]
     assert starting_count == 11
+
+
+def test_promote_if_slot_open_starts_a_new_signee_when_no_one_of_that_position_is_starting(db_conn):
+    reset_and_seed(db_conn, rng=random.Random(2))
+    manager_id = db_conn.execute("SELECT id FROM managers WHERE is_bot = 1 LIMIT 1").fetchone()["id"]
+    squad_id = db_conn.execute(
+        "SELECT id FROM squads WHERE manager_id = ?", (manager_id,)
+    ).fetchone()["id"]
+
+    # Release every GK the bot owns, deliberately bypassing
+    # persist_starting_lineup/rotate, so the starting GK slot is genuinely
+    # empty (0 starting GKs) before signing a replacement.
+    gk_ids = [
+        r["player_id"] for r in db_conn.execute(
+            "SELECT sp.player_id FROM squad_players sp JOIN players p ON p.id = sp.player_id "
+            "WHERE sp.squad_id = ? AND p.position = 'GK'",
+            (squad_id,),
+        ).fetchall()
+    ]
+    for gk_id in gk_ids:
+        release_player(db_conn, manager_id, gk_id)
+
+    free_agent_gk = db_conn.execute(
+        "SELECT id FROM players WHERE position = 'GK' AND id NOT IN "
+        "(SELECT player_id FROM squad_players) LIMIT 1"
+    ).fetchone()["id"]
+    sign_player(db_conn, manager_id, free_agent_gk)
+    promote_if_slot_open(db_conn, manager_id, free_agent_gk)
+
+    is_starting = db_conn.execute(
+        "SELECT is_starting FROM squad_players WHERE squad_id = ? AND player_id = ?",
+        (squad_id, free_agent_gk),
+    ).fetchone()["is_starting"]
+    assert is_starting == 1
+
+
+def test_promote_if_slot_open_benches_a_new_signee_without_displacing_the_existing_starter(db_conn):
+    reset_and_seed(db_conn, rng=random.Random(2))
+    manager_id = db_conn.execute("SELECT id FROM managers WHERE is_bot = 1 LIMIT 1").fetchone()["id"]
+    squad_id = db_conn.execute(
+        "SELECT id FROM squads WHERE manager_id = ?", (manager_id,)
+    ).fetchone()["id"]
+
+    starting_gk = db_conn.execute(
+        "SELECT sp.player_id FROM squad_players sp JOIN players p ON p.id = sp.player_id "
+        "WHERE sp.squad_id = ? AND p.position = 'GK' AND sp.is_starting = 1",
+        (squad_id,),
+    ).fetchone()["player_id"]
+    bench_gk = db_conn.execute(
+        "SELECT sp.player_id FROM squad_players sp JOIN players p ON p.id = sp.player_id "
+        "WHERE sp.squad_id = ? AND p.position = 'GK' AND sp.is_starting = 0",
+        (squad_id,),
+    ).fetchone()["player_id"]
+    release_player(db_conn, manager_id, bench_gk)  # frees quota room, not the starting slot
+
+    # The priciest *affordable* free-agent GK — proves price doesn't matter
+    # once the position's starting slots are already full (KNOWN_ISSUES.md #15).
+    budget = db_conn.execute(
+        "SELECT budget_remaining FROM managers WHERE id = ?", (manager_id,)
+    ).fetchone()["budget_remaining"]
+    affordable_free_gk = db_conn.execute(
+        "SELECT id FROM players WHERE position = 'GK' AND price <= ? AND id NOT IN "
+        "(SELECT player_id FROM squad_players) ORDER BY price DESC LIMIT 1",
+        (budget,),
+    ).fetchone()["id"]
+    sign_player(db_conn, manager_id, affordable_free_gk)
+    promote_if_slot_open(db_conn, manager_id, affordable_free_gk)
+
+    new_is_starting = db_conn.execute(
+        "SELECT is_starting FROM squad_players WHERE squad_id = ? AND player_id = ?",
+        (squad_id, affordable_free_gk),
+    ).fetchone()["is_starting"]
+    existing_is_starting = db_conn.execute(
+        "SELECT is_starting FROM squad_players WHERE squad_id = ? AND player_id = ?",
+        (squad_id, starting_gk),
+    ).fetchone()["is_starting"]
+    assert new_is_starting == 0
+    assert existing_is_starting == 1

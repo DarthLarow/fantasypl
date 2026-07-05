@@ -383,6 +383,53 @@ def test_release_then_sign_updates_my_squad(client_with_squad: TestClient):
     assert owned["id"] not in ids
 
 
+def test_sign_player_starts_immediately_when_no_starting_slot_is_taken(client_with_squad: TestClient):
+    # Release both GKs so the position has zero starting players at all —
+    # a genuinely open starting slot for the newly-signed replacement.
+    client = client_with_squad
+    squad = client.get("/api/squad", params={"manager_id": "default"}).json()
+    for gk in [p for p in squad["players"] if p["position"] == "GK"]:
+        client.post("/api/squad/release", json={"player_id": gk["id"]})
+
+    free_gk = _free_agent(client, position="GK")
+    response = client.post("/api/squad/sign", json={"player_id": free_gk["id"]})
+    assert response.status_code == 200
+    signed = next(p for p in response.json()["players"] if p["id"] == free_gk["id"])
+    assert signed["is_starting"] is True
+
+
+def test_sign_player_does_not_displace_an_existing_starter_even_if_pricier(client_with_squad: TestClient):
+    # KNOWN_ISSUES.md #15: signing a pricier/higher-rated player must not
+    # auto-optimize an already-full position's starting XI — the new player
+    # goes to the bench, and every existing starter of that position stays put.
+    client = client_with_squad
+    squad = client.get("/api/squad", params={"manager_id": "default"}).json()
+    starting_defs = [p for p in squad["players"] if p["position"] == "DEF" and p["is_starting"]]
+    assert len(starting_defs) == 4  # 4-4-2's full DEF starting quota
+    starting_def_ids = {p["id"] for p in starting_defs}
+
+    bench_def = next(p for p in squad["players"] if p["position"] == "DEF" and not p["is_starting"])
+    release_response = client.post("/api/squad/release", json={"player_id": bench_def["id"]})
+    budget = release_response.json()["budget_remaining"]
+
+    # The priciest *affordable* free agent — proves price doesn't matter once
+    # the position's starting slots are already full.
+    players = client.get("/api/players").json()["players"]
+    priciest_affordable_def = max(
+        (p for p in players if p["is_available"] and p["position"] == "DEF" and p["price"] <= budget),
+        key=lambda p: p["price"],
+    )
+    response = client.post("/api/squad/sign", json={"player_id": priciest_affordable_def["id"]})
+    assert response.status_code == 200
+
+    updated = response.json()
+    new_player = next(p for p in updated["players"] if p["id"] == priciest_affordable_def["id"])
+    assert new_player["is_starting"] is False
+    for starter_id in starting_def_ids:
+        starter = next(p for p in updated["players"] if p["id"] == starter_id)
+        assert starter["is_starting"] is True
+
+
 def test_sign_player_already_in_my_squad_returns_400(client_with_squad: TestClient):
     client = client_with_squad
     owned = _owned_player(client)

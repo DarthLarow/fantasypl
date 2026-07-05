@@ -254,7 +254,7 @@ def create_app() -> FastAPI:
                 transfers.sign_player(conn, HUMAN_MANAGER_ID, body.player_id)
             except transfers.TransferError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
-            lineup.persist_starting_lineup(conn, HUMAN_MANAGER_ID)
+            lineup.promote_if_slot_open(conn, HUMAN_MANAGER_ID, body.player_id)
             return _squad_response(conn, HUMAN_MANAGER_ID)
         finally:
             conn.close()
@@ -405,7 +405,6 @@ def create_app() -> FastAPI:
                 ).fetchone()
                 return row["id"] if row else None
 
-            any_transfer_succeeded = False
             for transfer in llm_response.transfers:
                 out_id = _find_in_squad(transfer.player_out_name)
                 in_id = _find_in_pool(transfer.player_in_name)
@@ -421,12 +420,10 @@ def create_app() -> FastAPI:
                 except transfers.TransferError as exc:
                     errors.append(str(exc))
                     continue
-                any_transfer_succeeded = True
+                lineup.promote_if_slot_open(conn, HUMAN_MANAGER_ID, in_id)
                 applied_transfers.append(
                     {"player_out": transfer.player_out_name, "player_in": transfer.player_in_name}
                 )
-            if any_transfer_succeeded:
-                lineup.persist_starting_lineup(conn, HUMAN_MANAGER_ID)
 
             for rotation in llm_response.rotations:
                 in_id = _find_in_squad(rotation.player_in_name)
