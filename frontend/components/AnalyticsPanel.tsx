@@ -14,9 +14,9 @@ const HUMAN_MANAGER_ID = "default";
 // manager's color never changes round to round as standings reorder.
 const LINE_COLORS = ["var(--brand)", "var(--accent)", "var(--positive)", "var(--caution)"];
 
-// Vivid 3-way scale relative to THIS squad's own point spread (#26) — the
-// squad's lowest scorer is vivid red, a mid-range scorer vivid yellow, the
-// top scorer vivid green — rather than fixed absolute thresholds. Falls
+// 5-shade scale relative to THIS squad's own point spread (#26, refined to 5
+// tiers in #31): top performer vivid green, good-but-not-top light green,
+// average yellow, below-average-but-not-worst light red, worst red. Falls
 // back to a neutral tile when there's no data yet or every player is tied
 // (no meaningful low/high to contrast).
 function bandClass(points: number | undefined, minPoints: number, maxPoints: number): string {
@@ -24,9 +24,11 @@ function bandClass(points: number | undefined, minPoints: number, maxPoints: num
     return "bg-bg-subtle border-border text-text-muted";
   }
   const ratio = (points - minPoints) / (maxPoints - minPoints);
-  if (ratio >= 2 / 3) return "bg-positive-strong border-positive text-text-inverse";
-  if (ratio >= 1 / 3) return "bg-caution-bright border-caution text-text-primary";
-  return "bg-negative border-negative-strong text-text-inverse";
+  if (ratio >= 0.8) return "bg-positive-strong border-positive text-text-inverse"; // top — vivid green
+  if (ratio >= 0.6) return "bg-positive-tint border-positive text-positive"; // good — light green
+  if (ratio >= 0.4) return "bg-caution-bright border-caution text-text-primary"; // average — yellow
+  if (ratio >= 0.2) return "bg-negative-tint border-negative text-negative"; // below average — light red
+  return "bg-negative-strong border-negative-strong text-text-inverse"; // worst — red
 }
 
 // 5 tiers scaled to this player's price relative to the squad's priciest

@@ -84,28 +84,31 @@ describe("AnalyticsPanel", () => {
     expect(cheapestTile.className).toContain("row-span-1"); // 45/900 = 0.05
   });
 
-  it("colors heatmap tiles by a vivid points scale: lowest scorer red, mid scorer yellow, top scorer green (#26)", () => {
+  it("colors heatmap tiles with 5 shades relative to the squad's own point spread (#31)", () => {
     const multiSquad: Squad = {
       ...squad,
       players: [
-        { id: "top", name: "Top Scorer", position: "FWD", club: "Arsenal", price: 900, skill_rating: 90, is_starting: true },
-        { id: "mid", name: "Mid Scorer", position: "MID", club: "Chelsea", price: 500, skill_rating: 80, is_starting: true },
-        { id: "low", name: "Low Scorer", position: "DEF", club: "Liverpool", price: 400, skill_rating: 70, is_starting: true },
+        { id: "top", name: "Top Performer", position: "FWD", club: "Arsenal", price: 900, skill_rating: 90, is_starting: true },
+        { id: "good", name: "Good Performer", position: "MID", club: "Chelsea", price: 700, skill_rating: 85, is_starting: true },
+        { id: "avg", name: "Average Performer", position: "MID", club: "Everton", price: 500, skill_rating: 80, is_starting: true },
+        { id: "belowavg", name: "Below Average Performer", position: "DEF", club: "Fulham", price: 450, skill_rating: 75, is_starting: true },
+        { id: "worst", name: "Worst Performer", position: "DEF", club: "Liverpool", price: 400, skill_rating: 70, is_starting: true },
       ],
     };
     render(
       <AnalyticsPanel
         squad={multiSquad} standings={standings} history={history}
-        playerPoints={{ top: 20, mid: 10, low: 0 }}
+        // ratios: 20/20=1.0, 14/20=0.7, 10/20=0.5, 6/20=0.3, 0/20=0.0
+        playerPoints={{ top: 20, good: 14, avg: 10, belowavg: 6, worst: 0 }}
       />
     );
     const tiles = screen.getAllByTestId("heatmap-tile");
-    const topTile = tiles.find((t) => t.textContent?.includes("Top Scorer"))!;
-    const midTile = tiles.find((t) => t.textContent?.includes("Mid Scorer"))!;
-    const lowTile = tiles.find((t) => t.textContent?.includes("Low Scorer"))!;
-    expect(topTile.className).toContain("bg-positive-strong");
-    expect(midTile.className).toContain("bg-caution-bright");
-    expect(lowTile.className).toContain("bg-negative");
+    const tileFor = (name: string) => tiles.find((t) => t.textContent?.includes(name))!;
+    expect(tileFor("Top Performer").className).toContain("bg-positive-strong"); // vivid green
+    expect(tileFor("Good Performer").className).toContain("bg-positive-tint"); // light green
+    expect(tileFor("Average Performer").className).toContain("bg-caution-bright"); // yellow
+    expect(tileFor("Below Average Performer").className).toContain("bg-negative-tint"); // light red
+    expect(tileFor("Worst Performer").className).toContain("bg-negative-strong"); // red
   });
 
   it("shows an info tooltip explaining heatmap points are personal, not a manager-attributed total (#25)", () => {
