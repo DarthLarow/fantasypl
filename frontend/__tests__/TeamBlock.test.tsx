@@ -239,4 +239,51 @@ describe("TeamBlock", () => {
 
     expect(onRotate).not.toHaveBeenCalled();
   });
+
+  it("still reorders correctly after a sign/release replaces one of a previously-swapped pair (#22)", () => {
+    const onRotate = jest.fn();
+    const { rerender } = render(
+      <TeamBlock
+        managers={managers} selectedManagerId="default" onSelectManager={jest.fn()}
+        squad={dndSquad} isOwnSquad={true}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={onRotate} onRelease={jest.fn()}
+      />
+    );
+
+    // First swap succeeds and populates the internal orderedPlayerIds state.
+    const dt1 = makeDataTransfer();
+    fireEvent.dragStart(cardFor("Left Winger"), { dataTransfer: dt1 });
+    fireEvent.dragOver(cardFor("Right Winger"), { dataTransfer: dt1 });
+    fireEvent.drop(cardFor("Right Winger"), { dataTransfer: dt1 });
+
+    // Simulate releasing "Right Winger" and signing a brand-new starter in
+    // their place — a squad prop update the swap-state reconciliation must
+    // track, not just the initial empty-state fallback.
+    const updatedSquad: Squad = {
+      ...dndSquad,
+      players: [
+        dndSquad.players[0],
+        { id: "s3", name: "New Winger", position: "MID", club: "Everton", price: 700, skill_rating: 80, is_starting: true },
+        dndSquad.players[2],
+        dndSquad.players[3],
+      ],
+    };
+    rerender(
+      <TeamBlock
+        managers={managers} selectedManagerId="default" onSelectManager={jest.fn()}
+        squad={updatedSquad} isOwnSquad={true}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={onRotate} onRelease={jest.fn()}
+      />
+    );
+
+    const dt2 = makeDataTransfer();
+    fireEvent.dragStart(cardFor("Left Winger"), { dataTransfer: dt2 });
+    fireEvent.dragOver(cardFor("New Winger"), { dataTransfer: dt2 });
+    fireEvent.drop(cardFor("New Winger"), { dataTransfer: dt2 });
+
+    const names = screen.getAllByTestId("squad-player-card").map((c) => c.textContent);
+    const newIndex = names.findIndex((n) => n?.includes("New Winger"));
+    const leftIndex = names.findIndex((n) => n?.includes("Left Winger"));
+    expect(newIndex).toBeLessThan(leftIndex);
+  });
 });

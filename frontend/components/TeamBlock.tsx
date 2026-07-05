@@ -240,15 +240,19 @@ export function TeamBlock({
       // Same starting/bench status: a purely cosmetic slot swap (e.g.
       // flipping two starting wingers' flanks) — no squad composition
       // change, so no API call, just reorder how they render.
-      setOrderedPlayerIds((prev) => {
-        const base = prev.length ? prev : orderedPlayers.map((p) => p.id);
-        const a = base.indexOf(dragged.id);
-        const b = base.indexOf(target.id);
-        if (a === -1 || b === -1) return prev;
-        const next = [...base];
+      //
+      // Base this on `orderedIds` (already reconciled against the *current*
+      // squad.players above), not the raw `orderedPlayerIds` state — after an
+      // earlier swap populates that state, a later sign/release can replace
+      // one of the swapped pair with a new id the stale state doesn't know
+      // about, silently no-opping every future swap involving it (#22).
+      const a = orderedIds.indexOf(dragged.id);
+      const b = orderedIds.indexOf(target.id);
+      if (a !== -1 && b !== -1) {
+        const next = [...orderedIds];
         [next[a], next[b]] = [next[b], next[a]];
-        return next;
-      });
+        setOrderedPlayerIds(next);
+      }
       return;
     }
 
