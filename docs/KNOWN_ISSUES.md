@@ -20,11 +20,13 @@ Fixed by reserving `pl-7` on the header whenever the release button renders (`is
 
 Fixed with an `IncompleteSquad` check (all managers, run right after bot planning) surfaced as a 400 from `POST /api/round/advance`. Verified visually — releasing a starter and clicking "Start Round" now shows "Your squad is short of the 15-player quota — sign a replacement before starting the round" inline instead of silently advancing.
 
-### 3. No placeholder left when a player is released from the squad
+### 3. ✅ FIXED — No placeholder left when a player is released from the squad
 
 Neither the starting-XI pitch rows nor the bench strip in `TeamBlock.tsx` reserve a slot for a removed player — the list is a plain `flex-wrap` over `squad.players` filtered by position/`is_starting`, so releasing someone just reflows the remaining cards instead of leaving a visible empty slot.
 
 **Fix spec:** each empty slot renders as a clickable placeholder card. Clicking one scrolls the page to the Transfer Market. If the placeholder was a **starting-XI** slot (not bench), clicking it also activates the market's position filter (#10) for that slot's position, so the user lands on a pre-filtered list of signable candidates for exactly the position they need to fill. Depends on #10 existing first.
+
+Fixed with a `PlaceholderCard` rendered once per empty slot (derived from the formation's starting requirements and each position's squad quota), and `positionFilter` lifted from `TransferMarket`'s local state into a controlled prop so `page.tsx` can drive it from a placeholder click. Verified visually — a bench placeholder scrolls to the market only, a starting-XI placeholder scrolls **and** switches the market filter to that position.
 
 ### 4. ✅ FIXED — Chat composer textarea didn't grow with content
 
@@ -68,7 +70,7 @@ Fixed with `headerClass()`/`chevClass()` helpers: the active sort column's heade
 
 `frontend/components/TransferMarket.tsx` only offers the All/Watchlist tabs — there's no way to filter the list down to a single position (GK/DEF/MID/FWD).
 
-Fixed with a row of position filter chips (All positions/GK/DEF/MID/FWD) alongside the tabs, filtering `visible` by `positionFilter`. Verified visually — clicking FWD narrows the table to forwards only. This is currently local component state; #3's placeholder-click spec will need to lift it so a placeholder click can drive it externally.
+Fixed with a row of position filter chips (All positions/GK/DEF/MID/FWD) alongside the tabs, filtering `visible` by `positionFilter`. Verified visually — clicking FWD narrows the table to forwards only. This was later lifted from local component state into a controlled prop as part of #3, so a starting-XI placeholder click can drive it externally.
 
 ### 11. Live Matches block isn't scrolled into view when a round's simulation starts
 
