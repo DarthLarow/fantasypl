@@ -57,6 +57,7 @@ export default function Home() {
   const [positionFilter, setPositionFilter] = useState<PositionFilter>("ALL");
   const marketRef = useRef<HTMLDivElement>(null);
   const liveMatchesRef = useRef<HTMLDivElement>(null);
+  const analyticsRef = useRef<HTMLDivElement>(null);
 
   const { events, connectionStatus, resetEvents } = useRoundStream();
 
@@ -140,10 +141,15 @@ export default function Home() {
     // start arriving over the already-open SSE connection. Scroll to the
     // Live Matches block right away too, before advanceRound() resolves and
     // events start streaming in, so the user is already looking at the
-    // right place when the "match" kicks off.
+    // right place when the "match" kicks off. Likewise, live_round ->
+    // results is the transition that finalizes standings/history — scroll to
+    // the Analytics block right away so the user sees the updated table.
     const startingNewLiveRound = round?.phase === "planning";
+    const finishingLiveRound = round?.phase === "live_round";
     if (startingNewLiveRound) {
       liveMatchesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (finishingLiveRound) {
+      analyticsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
     await advanceRound();
     if (startingNewLiveRound) resetEvents();
@@ -244,7 +250,9 @@ export default function Home() {
           <div ref={liveMatchesRef}>
             <LiveMatches fixtures={fixtures} events={events} players={players} roundPhase={round.phase} />
           </div>
-          <AnalyticsPanel squad={squad} standings={standings} history={history} playerPoints={playerPoints} />
+          <div ref={analyticsRef}>
+            <AnalyticsPanel squad={squad} standings={standings} history={history} playerPoints={playerPoints} />
+          </div>
 
           <div ref={marketRef}>
             <TransferMarket
