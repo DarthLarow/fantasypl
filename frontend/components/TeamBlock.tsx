@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FORMATIONS } from "@/lib/types";
+import { FORMATIONS, SQUAD_QUOTAS, startingSlotsForPosition } from "@/lib/types";
 import type { Position, Squad, SquadPlayer, StandingsEntry } from "@/lib/types";
 
 interface TeamBlockProps {
@@ -14,6 +14,7 @@ interface TeamBlockProps {
   onSetCaptain: (playerId: string) => Promise<void>;
   onRotate: (playerIn: string, playerOut: string) => Promise<void>;
   onRelease: (playerId: string) => Promise<void>;
+  onEmptySlotClick?: (position: Position, isStarting: boolean) => void;
 }
 
 const POSITION_ORDER: Position[] = ["GK", "DEF", "MID", "FWD"];
@@ -115,6 +116,36 @@ function PlayerCard({
   );
 }
 
+function PlaceholderCard({
+  position,
+  isStarting,
+  clickable,
+  onClick,
+}: {
+  position: Position;
+  isStarting: boolean;
+  clickable: boolean;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-testid="squad-placeholder-card"
+      data-position={position}
+      data-starting={isStarting}
+      disabled={!clickable}
+      aria-label={`Empty ${isStarting ? "starting" : "bench"} ${position} slot`}
+      onClick={clickable ? onClick : undefined}
+      className={`w-[158px] py-6 rounded-lg border-2 border-dashed border-overlay-white-16 flex flex-col items-center justify-center gap-1 text-text-on-brand/70 transition-colors ${
+        clickable ? "cursor-pointer hover:border-text-on-brand hover:text-text-on-brand" : "cursor-default"
+      }`}
+    >
+      <span className="font-display font-black text-2xl leading-none">+</span>
+      <span className="font-mono text-[length:var(--text-2xs)] uppercase tracking-wide">{position} slot</span>
+    </button>
+  );
+}
+
 export function TeamBlock({
   managers,
   selectedManagerId,
@@ -125,6 +156,7 @@ export function TeamBlock({
   onSetCaptain,
   onRotate,
   onRelease,
+  onEmptySlotClick,
 }: TeamBlockProps) {
   const [dragOverPlayerId, setDragOverPlayerId] = useState<string | null>(null);
   const [dragInvalid, setDragInvalid] = useState(false);
@@ -190,6 +222,11 @@ export function TeamBlock({
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not rotate players.");
     }
+  };
+
+  const handleEmptySlotClick = (position: Position, isStarting: boolean) => {
+    if (!isOwnSquad) return;
+    onEmptySlotClick?.(position, isStarting);
   };
 
   return (
@@ -268,7 +305,7 @@ export function TeamBlock({
         <div className="flex flex-col gap-4">
           {POSITION_ORDER.map((position) => {
             const rowPlayers = starters.filter((p) => p.position === position);
-            if (rowPlayers.length === 0) return null;
+            const emptySlots = Math.max(0, startingSlotsForPosition(squad.formation, position) - rowPlayers.length);
             return (
               <div key={position} className="flex justify-center gap-3 flex-wrap">
                 {rowPlayers.map((player) => (
@@ -284,6 +321,15 @@ export function TeamBlock({
                     isDragOver={dragOverPlayerId === player.id}
                     isDragInvalid={dragOverPlayerId === player.id && dragInvalid}
                     onRelease={() => handleRelease(player.id)}
+                  />
+                ))}
+                {Array.from({ length: emptySlots }, (_, i) => (
+                  <PlaceholderCard
+                    key={`starting-ph-${position}-${i}`}
+                    position={position}
+                    isStarting={true}
+                    clickable={isOwnSquad}
+                    onClick={() => handleEmptySlotClick(position, true)}
                   />
                 ))}
               </div>
@@ -312,6 +358,20 @@ export function TeamBlock({
                 onRelease={() => handleRelease(player.id)}
               />
             ))}
+            {POSITION_ORDER.flatMap((position) => {
+              const benchCapacity = SQUAD_QUOTAS[position] - startingSlotsForPosition(squad.formation, position);
+              const filled = bench.filter((p) => p.position === position).length;
+              const emptySlots = Math.max(0, benchCapacity - filled);
+              return Array.from({ length: emptySlots }, (_, i) => (
+                <PlaceholderCard
+                  key={`bench-ph-${position}-${i}`}
+                  position={position}
+                  isStarting={false}
+                  clickable={isOwnSquad}
+                  onClick={() => handleEmptySlotClick(position, false)}
+                />
+              ));
+            })}
           </div>
         </div>
       </div>

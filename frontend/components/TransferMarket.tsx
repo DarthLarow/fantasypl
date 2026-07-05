@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { PlayerSummary, Position } from "@/lib/types";
+import type { PlayerSummary, Position, PositionFilter } from "@/lib/types";
 
 interface TransferMarketProps {
   players: PlayerSummary[];
+  positionFilter: PositionFilter;
+  onPositionFilterChange: (filter: PositionFilter) => void;
   onSign: (playerId: string) => Promise<void>;
   onWatch: (playerId: string) => Promise<void>;
   onUnwatch: (playerId: string) => Promise<void>;
@@ -13,7 +15,6 @@ interface TransferMarketProps {
 type Tab = "all" | "watchlist";
 type SortKey = "name" | "price" | "season_points";
 type SortDir = "asc" | "desc";
-type PositionFilter = "ALL" | Position;
 
 const POSITION_BG: Record<Position, string> = {
   GK: "bg-pos-gk",
@@ -24,9 +25,15 @@ const POSITION_BG: Record<Position, string> = {
 
 const POSITION_FILTERS: PositionFilter[] = ["ALL", "GK", "DEF", "MID", "FWD"];
 
-export function TransferMarket({ players, onSign, onWatch, onUnwatch }: TransferMarketProps) {
+export function TransferMarket({
+  players,
+  positionFilter,
+  onPositionFilterChange,
+  onSign,
+  onWatch,
+  onUnwatch,
+}: TransferMarketProps) {
   const [tab, setTab] = useState<Tab>("all");
-  const [positionFilter, setPositionFilter] = useState<PositionFilter>("ALL");
   const [sortKey, setSortKey] = useState<SortKey>("season_points");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [error, setError] = useState<string | null>(null);
@@ -150,7 +157,7 @@ export function TransferMarket({ players, onSign, onWatch, onUnwatch }: Transfer
                 key={position}
                 type="button"
                 aria-pressed={isActive}
-                onClick={() => setPositionFilter(position)}
+                onClick={() => onPositionFilterChange(position)}
                 className={`px-3 py-1 rounded-md text-xs font-semibold border transition-colors ${
                   isActive
                     ? "bg-brand border-brand text-text-on-brand"

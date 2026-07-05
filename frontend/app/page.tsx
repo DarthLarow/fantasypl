@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { HeaderSeasonControl } from "@/components/HeaderSeasonControl";
 import { TeamBlock } from "@/components/TeamBlock";
 import { LiveMatches } from "@/components/LiveMatches";
@@ -31,6 +31,8 @@ import type {
   Fixture,
   HistoryEntry,
   PlayerSummary,
+  Position,
+  PositionFilter,
   RoundState,
   Squad,
   StandingsEntry,
@@ -46,6 +48,8 @@ export default function Home() {
   const [players, setPlayers] = useState<PlayerSummary[]>([]);
   const [standings, setStandings] = useState<StandingsEntry[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [positionFilter, setPositionFilter] = useState<PositionFilter>("ALL");
+  const marketRef = useRef<HTMLDivElement>(null);
 
   const { events, connectionStatus, resetEvents } = useRoundStream();
 
@@ -147,6 +151,11 @@ export default function Home() {
     }
   };
 
+  const handleEmptySlotClick = (position: Position, isStarting: boolean) => {
+    if (isStarting) setPositionFilter(position);
+    marketRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   const handleReset = async () => {
     await resetSeason();
     resetEvents();
@@ -200,12 +209,22 @@ export default function Home() {
             onSetCaptain={handleSetCaptain}
             onRotate={handleRotate}
             onRelease={handleRelease}
+            onEmptySlotClick={handleEmptySlotClick}
           />
 
           <LiveMatches fixtures={fixtures} events={events} players={players} />
           <AnalyticsPanel squad={squad} standings={standings} history={history} playerPoints={playerPoints} />
 
-          <TransferMarket players={players} onSign={handleSign} onWatch={handleWatch} onUnwatch={handleUnwatch} />
+          <div ref={marketRef}>
+            <TransferMarket
+              players={players}
+              positionFilter={positionFilter}
+              onPositionFilterChange={setPositionFilter}
+              onSign={handleSign}
+              onWatch={handleWatch}
+              onUnwatch={handleUnwatch}
+            />
+          </div>
         </div>
 
         <div className="xl:sticky xl:top-6">

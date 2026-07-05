@@ -93,4 +93,70 @@ describe("TeamBlock", () => {
     );
     expect(screen.queryByRole("button", { name: /release/i })).not.toBeInTheDocument();
   });
+
+  it("renders a placeholder for every empty starting-XI and bench slot", () => {
+    // formation 4-4-2 needs GK 1, DEF 4, MID 4, FWD 2 starting; squad only has
+    // one MID starter, so every other starting slot should show a placeholder.
+    render(
+      <TeamBlock
+        managers={managers} selectedManagerId="default" onSelectManager={jest.fn()}
+        squad={squad} isOwnSquad={true}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()} onRelease={jest.fn()}
+        onEmptySlotClick={jest.fn()}
+      />
+    );
+    expect(screen.getByLabelText(/empty starting gk slot/i)).toBeInTheDocument();
+    expect(screen.getAllByLabelText(/empty starting def slot/i)).toHaveLength(4);
+    // 1 of 4 MID starting slots is filled by "Starter One"
+    expect(screen.getAllByLabelText(/empty starting mid slot/i)).toHaveLength(3);
+    expect(screen.getAllByLabelText(/empty starting fwd slot/i)).toHaveLength(2);
+    // bench capacity per position is SQUAD_QUOTAS - starting slots: GK 1, DEF 1, MID 1, FWD 1;
+    // 1 of the MID bench slots is filled by "Bench One".
+    expect(screen.getByLabelText(/empty bench gk slot/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/empty bench def slot/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/empty bench mid slot/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/empty bench fwd slot/i)).toBeInTheDocument();
+  });
+
+  it("clicking a starting-XI placeholder reports isStarting=true with its position", async () => {
+    const onEmptySlotClick = jest.fn();
+    render(
+      <TeamBlock
+        managers={managers} selectedManagerId="default" onSelectManager={jest.fn()}
+        squad={squad} isOwnSquad={true}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()} onRelease={jest.fn()}
+        onEmptySlotClick={onEmptySlotClick}
+      />
+    );
+    await userEvent.click(screen.getByLabelText(/empty starting gk slot/i));
+    expect(onEmptySlotClick).toHaveBeenCalledWith("GK", true);
+  });
+
+  it("clicking a bench placeholder reports isStarting=false with its position", async () => {
+    const onEmptySlotClick = jest.fn();
+    render(
+      <TeamBlock
+        managers={managers} selectedManagerId="default" onSelectManager={jest.fn()}
+        squad={squad} isOwnSquad={true}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()} onRelease={jest.fn()}
+        onEmptySlotClick={onEmptySlotClick}
+      />
+    );
+    await userEvent.click(screen.getByLabelText(/empty bench def slot/i));
+    expect(onEmptySlotClick).toHaveBeenCalledWith("DEF", false);
+  });
+
+  it("does not call onEmptySlotClick from a read-only bot squad's placeholders", async () => {
+    const onEmptySlotClick = jest.fn();
+    render(
+      <TeamBlock
+        managers={managers} selectedManagerId="bot-1" onSelectManager={jest.fn()}
+        squad={{ ...squad, manager_id: "bot-1" }} isOwnSquad={false}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()} onRelease={jest.fn()}
+        onEmptySlotClick={onEmptySlotClick}
+      />
+    );
+    await userEvent.click(screen.getByLabelText(/empty starting gk slot/i));
+    expect(onEmptySlotClick).not.toHaveBeenCalled();
+  });
 });
