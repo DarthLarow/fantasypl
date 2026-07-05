@@ -1,5 +1,8 @@
 import random
 
+import pytest
+
+import app.db.init_db as init_db_module
 from app.db.init_db import reset_and_seed
 
 
@@ -94,6 +97,41 @@ def test_each_manager_squad_is_drafted_from_the_seeded_pool(db_conn):
         player_ids = [r["player_id"] for r in rows]
         assert len(player_ids) == len(set(player_ids))  # no self-duplicates
         assert set(player_ids).issubset(all_player_ids)
+
+
+def test_reset_and_seed_rolls_back_all_deletes_and_inserts_on_mid_seed_failure(db_conn, monkeypatch):
+    """If seeding fails partway through (e.g. a bot's draft_squad call raises),
+    the whole delete+reseed must roll back atomically rather than leaving the
+    database half-wiped. Regression test for the fix that removed the
+    intermediate conn.commit() between the delete loop and the seeding steps
+    (see task-7 code review)."""
+    reset_and_seed(db_conn, rng=random.Random(1))
+
+    def counts():
+        return {
+            table: db_conn.execute(f"SELECT COUNT(*) AS c FROM {table}").fetchone()["c"]
+            for table in ("managers", "players", "squads", "squad_players", "fixtures", "rounds")
+        }
+
+    before = counts()
+    assert before["managers"] == 4
+    assert before["players"] == 90
+
+    original_draft_squad = init_db_module.draft_squad
+    call_count = {"n": 0}
+
+    def flaky_draft_squad(*args, **kwargs):
+        call_count["n"] += 1
+        if call_count["n"] == 2:
+            raise RuntimeError("simulated mid-seed failure")
+        return original_draft_squad(*args, **kwargs)
+
+    monkeypatch.setattr(init_db_module, "draft_squad", flaky_draft_squad)
+
+    with pytest.raises(RuntimeError, match="simulated mid-seed failure"):
+        reset_and_seed(db_conn, rng=random.Random(2))
+
+    assert counts() == before
 
 
 def test_reset_and_seed_creates_a_full_round_robin_fixture_schedule(db_conn):
