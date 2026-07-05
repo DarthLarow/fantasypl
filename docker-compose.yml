@@ -1,0 +1,12 @@
+services:
+  fantasypl:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - fantasypl-data:/app/db
+    env_file:
+      - .env
+
+volumes:
+  fantasypl-data:
