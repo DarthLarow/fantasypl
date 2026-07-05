@@ -2,9 +2,9 @@
 
 Bugs found during manual testing of the packaged app (post Docker/Scripts/E2E plan). Not yet fixed — logged here for triage/prioritization before work starts.
 
-## Fix order dependency
+## Fix order dependency (resolved)
 
-**#10 (market position filter) → #3 (squad placeholders) → #8 (empty human squad).** #3's placeholder-click behavior activates a market position filter, so #10 needs to exist first. #8 becomes straightforward once #3's placeholders exist (an "empty squad" is just every slot showing its placeholder), so do it last of the three.
+**#10 (market position filter) → #3 (squad placeholders) → #8 (empty human squad).** #3's placeholder-click behavior activates a market position filter, so #10 needed to exist first. #8 became straightforward once #3's placeholders existed (an "empty squad" is just every slot showing its placeholder). All three are now ✅ fixed, in this order.
 
 ---
 
@@ -52,13 +52,15 @@ Fixed with a `resetEvents()` exposed from the hook, called from `page.tsx` right
 
 Fixed by merging pitch rows and bench into one padded container with a single gradient background (pitch green fading into the bench's lavender), no margin anywhere, so the section's own rounded corners clip a uniform bottom edge. Verified visually.
 
-### 8. Fresh start / season reset shows a pre-drafted squad instead of an empty one
+### 8. ✅ FIXED — Fresh start / season reset shows a pre-drafted squad instead of an empty one
 
 **Decided:** only the three bot managers get auto-drafted on fresh start / season reset, same as today. The **human manager's squad starts empty** — no pre-draft, no auto-fill; the user builds it themselves via the market.
 
 This is a deliberate deviation from `planning/PLAN.md` section 2 ("a pre-drafted starting squad of 15 players... so the screen is never empty") — that line now applies to the bots only, not to "My Team." Update `PLAN.md` section 2 (and any seed/draft code comments referencing "every manager including the human") to reflect this when implementing.
 
 **Fix after #3** (squad placeholders) — once every slot has a placeholder card, an empty squad is just 15 placeholders and needs no separate empty-state UI.
+
+Fixed in `backend/app/db/init_db.py`'s `reset_and_seed`: only the 3 bots are drafted via `_persist_squad`; the human gets a bare `_create_empty_squad` row (still $10k budget, still a default formation, 0 players). Updated `planning/PLAN.md` sections 2/6/7 and the E2E scenario list accordingly. Verified visually — fresh app start shows every My Team slot as a placeholder while bots show full squads, and clicking "Start Round" immediately shows the #2 incomplete-squad guard.
 
 ### 9. ✅ FIXED — No visual indicator of which market column is currently sorted
 
