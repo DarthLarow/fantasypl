@@ -12,8 +12,7 @@ from pydantic import BaseModel
 
 from app.db.connection import get_connection
 from app.db.init_db import reset_and_seed
-from app.league import lineup, transfers
-from app.league.constants import FORMATIONS
+from app.league import lineup, squad_management, transfers
 from app.league.points import compute_season_points
 from app.league.round_lifecycle import (
     SeasonComplete,
@@ -250,16 +249,12 @@ def create_app() -> FastAPI:
 
     @app.post("/api/squad/formation")
     def post_squad_formation(body: FormationRequest) -> dict:
-        if body.formation not in FORMATIONS:
-            raise HTTPException(status_code=400, detail=f"Unknown formation: {body.formation}")
         conn = get_connection()
         try:
-            conn.execute(
-                "UPDATE squads SET formation = ? WHERE manager_id = ?",
-                (body.formation, HUMAN_MANAGER_ID),
-            )
-            conn.commit()
-            lineup.persist_starting_lineup(conn, HUMAN_MANAGER_ID)
+            try:
+                squad_management.set_formation(conn, HUMAN_MANAGER_ID, body.formation)
+            except squad_management.SquadManagementError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
             return _squad_response(conn, HUMAN_MANAGER_ID)
         finally:
             conn.close()
@@ -268,22 +263,10 @@ def create_app() -> FastAPI:
     def post_squad_captain(body: CaptainRequest) -> dict:
         conn = get_connection()
         try:
-            squad_id = conn.execute(
-                "SELECT id FROM squads WHERE manager_id = ?", (HUMAN_MANAGER_ID,)
-            ).fetchone()["id"]
-            row = conn.execute(
-                "SELECT is_starting FROM squad_players WHERE squad_id = ? AND player_id = ?",
-                (squad_id, body.player_id),
-            ).fetchone()
-            if row is None or row["is_starting"] != 1:
-                raise HTTPException(
-                    status_code=400, detail="Player is not a starter in this squad"
-                )
-            conn.execute(
-                "UPDATE squads SET captain_player_id = ? WHERE manager_id = ?",
-                (body.player_id, HUMAN_MANAGER_ID),
-            )
-            conn.commit()
+            try:
+                squad_management.set_captain(conn, HUMAN_MANAGER_ID, body.player_id)
+            except squad_management.SquadManagementError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
             return _squad_response(conn, HUMAN_MANAGER_ID)
         finally:
             conn.close()
@@ -292,41 +275,10 @@ def create_app() -> FastAPI:
     def post_squad_rotate(body: RotateRequest) -> dict:
         conn = get_connection()
         try:
-            squad_id = conn.execute(
-                "SELECT id FROM squads WHERE manager_id = ?", (HUMAN_MANAGER_ID,)
-            ).fetchone()["id"]
-
-            row_in = conn.execute(
-                "SELECT id, is_starting FROM squad_players WHERE squad_id = ? AND player_id = ?",
-                (squad_id, body.player_in),
-            ).fetchone()
-            row_out = conn.execute(
-                "SELECT id, is_starting FROM squad_players WHERE squad_id = ? AND player_id = ?",
-                (squad_id, body.player_out),
-            ).fetchone()
-            if row_in is None or row_out is None:
-                raise HTTPException(
-                    status_code=400, detail="Both players must be in this squad"
-                )
-            if row_in["is_starting"] == 1:
-                raise HTTPException(status_code=400, detail="player_in is already starting")
-            if row_out["is_starting"] == 0:
-                raise HTTPException(status_code=400, detail="player_out is not starting")
-
-            position_in = conn.execute(
-                "SELECT position FROM players WHERE id = ?", (body.player_in,)
-            ).fetchone()["position"]
-            position_out = conn.execute(
-                "SELECT position FROM players WHERE id = ?", (body.player_out,)
-            ).fetchone()["position"]
-            if position_in != position_out:
-                raise HTTPException(
-                    status_code=400, detail="player_in and player_out must be the same position"
-                )
-
-            conn.execute("UPDATE squad_players SET is_starting = 1 WHERE id = ?", (row_in["id"],))
-            conn.execute("UPDATE squad_players SET is_starting = 0 WHERE id = ?", (row_out["id"],))
-            conn.commit()
+            try:
+                squad_management.rotate(conn, HUMAN_MANAGER_ID, body.player_in, body.player_out)
+            except squad_management.SquadManagementError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
             return _squad_response(conn, HUMAN_MANAGER_ID)
         finally:
             conn.close()
