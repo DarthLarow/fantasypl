@@ -20,12 +20,19 @@ function renderMarket(overrides: Partial<ComponentProps<typeof TransferMarket>> 
       onSign={jest.fn()}
       onWatch={jest.fn()}
       onUnwatch={jest.fn()}
+      budgetRemaining={0}
       {...overrides}
     />
   );
 }
 
 describe("TransferMarket", () => {
+  it("shows the budget remaining readout in the panel header (#29)", () => {
+    renderMarket({ budgetRemaining: 2410 });
+    const header = screen.getByRole("heading", { name: /transfer market/i }).closest("div")!;
+    expect(header).toHaveTextContent("$2,410");
+  });
+
   it("All tab shows only available players, not owned ones", () => {
     renderMarket();
     expect(screen.getByText("Cheap Player")).toBeInTheDocument();

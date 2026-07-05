@@ -270,6 +270,7 @@ export default function Home() {
               onSign={handleSign}
               onWatch={handleWatch}
               onUnwatch={handleUnwatch}
+              budgetRemaining={humanBudget}
             />
           </div>
         </div>

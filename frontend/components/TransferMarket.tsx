@@ -10,6 +10,7 @@ interface TransferMarketProps {
   onSign: (playerId: string) => Promise<void>;
   onWatch: (playerId: string) => Promise<void>;
   onUnwatch: (playerId: string) => Promise<void>;
+  budgetRemaining: number;
 }
 
 type Tab = "all" | "watchlist";
@@ -32,6 +33,7 @@ export function TransferMarket({
   onSign,
   onWatch,
   onUnwatch,
+  budgetRemaining,
 }: TransferMarketProps) {
   const [tab, setTab] = useState<Tab>("all");
   const [sortKey, setSortKey] = useState<SortKey>("season_points");
@@ -170,6 +172,14 @@ export function TransferMarket({
           })}
         </div>
         {error && <p className="text-xs text-negative">{error}</p>}
+        <div className="ml-auto flex flex-col items-end gap-0.5">
+          <span className="font-mono text-[length:var(--text-2xs)] uppercase tracking-wider text-text-muted">
+            Budget remaining
+          </span>
+          <span className="font-display font-bold text-base text-text-primary [font-feature-settings:var(--num-features)]">
+            ${budgetRemaining.toLocaleString("en-US")}
+          </span>
+        </div>
       </div>
 
       <div className="overflow-x-auto">
