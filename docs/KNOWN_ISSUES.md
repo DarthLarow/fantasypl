@@ -226,8 +226,8 @@ Points/standings for a round are fully computed the instant `planning -> live_ro
 
 Fixed by adding `LiveRoundEventBus.fast_forward(round_index)` (`backend/app/live/event_bus.py`), called from the `/api/round/advance` route the moment a `live_round -> results` transition happens (no new events to publish for that branch, so this replaces that no-op). It pushes `published_at` a full hour into the past — comfortably more than any real `PLAYBACK_SECONDS` — so every event's due-time check (`now >= published_at + (minute/90)*PLAYBACK_SECONDS`) is immediately satisfied regardless of minute, on the very next SSE poll tick. Verified against a real running server: started a round, called "Calculate Results" immediately, then opened `/api/stream/round` — all 82 of that round's events arrived within ~3 seconds instead of trickling in over the full 30s window.
 
-### 31. Squad Heatmap: use 5 shades instead of 3 for the points color scale
-
-### 31. Squad Heatmap: use 5 shades instead of 3 for the points color scale
+### 31. ✅ FIXED — Squad Heatmap: use 5 shades instead of 3 for the points color scale
 
 Per user request, refine the vivid 3-color points scale from #26 into 5 shades for finer gradation: top performer → vivid green, good-but-not-top → light green, average → yellow, below-average-but-not-worst → light red, worst → red.
+
+Fixed in `frontend/components/AnalyticsPanel.tsx`'s `bandClass()`: reuses the same 5 ratio breakpoints (`>=0.8`/`>=0.6`/`>=0.4`/`>=0.2`/else) already established for price-based tile sizing, mapping to `bg-positive-strong` (vivid green) → `bg-positive-tint` (light green) → `bg-caution-bright` (yellow) → `bg-negative-tint` (light red) → `bg-negative-strong` (red), each with matching border/text colors for contrast. Verified via unit test asserting all 5 exact classes for 5 players spanning the full ratio range (1.0/0.7/0.5/0.3/0.0). **Not yet manually verified in a live browser** — the `claude-in-chrome` extension was disconnected during this session and didn't reconnect after retries; the live data checked via API showed a real point spread (-1 to 12) that would exercise at least 3 of the 5 tiers. Worth a quick visual glance next session to confirm the actual rendered colors look right.
