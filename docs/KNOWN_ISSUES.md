@@ -79,3 +79,47 @@ Fixed with a row of position filter chips (All positions/GK/DEF/MID/FWD) alongsi
 Clicking "Start Round" doesn't scroll the page to the Live Matches section before events begin streaming in — the user has to manually scroll down to see anything happening.
 
 Fixed in `frontend/app/page.tsx`'s `handleAdvance()`: on a `planning → live_round` transition, the new `liveMatchesRef` div scrolls into view right away, before `advanceRound()` even resolves — same pattern as the market scroll-on-placeholder-click fix (#3). Verified via runtime instrumentation that `scrollIntoView({behavior: "smooth", block: "start"})` fires exactly once on the correct, connected DOM node at the right moment; couldn't screen-capture the animation itself in this session since the automation tab reported `document.hidden === true` (Chromium pauses compositor scroll animations for backgrounded tabs) — an environment artifact, not an app bug.
+
+**🔄 Reopened:** manual user testing after this fix reports the scroll still doesn't happen in practice when starting a round. The automated verification above only proved the JS call fires correctly in an environment where the smooth-scroll animation itself couldn't be observed — it did not rule out a real bug. Needs re-investigation with real, foregrounded-browser manual testing before re-closing.
+
+---
+
+## Second batch (found after the first 11 were fixed)
+
+### 12. No indicator of which matches are live vs. already finished
+
+`frontend/components/LiveMatches.tsx`'s match cards show a running score but nothing distinguishes a match still in progress from one that has reached full-time — every card looks the same throughout the whole live-round window and after.
+
+### 13. Empty-slot placeholder cards are barely visible
+
+`frontend/components/TeamBlock.tsx`'s `PlaceholderCard` (added in #3) blends into the pitch/bench background — the dashed border and muted "+ / POSITION slot" text don't stand out enough for the user to notice an empty slot at a glance. Needs a more distinct color treatment.
+
+### 14. Can't drag-and-drop to rearrange two starting-XI players
+
+Only bench → starter rotation is supported (drag a bench card onto a same-position starter). There's no way to drag one starting-XI player onto another starting-XI player of the same position to swap them directly.
+
+### 15. Signing a player auto-optimizes the lineup by rating instead of filling the first empty slot
+
+`backend/app/league/lineup.py`'s `persist_starting_lineup`/`compute_starting_lineup` re-picks the best-rated/priced players to start for each position on every squad change, including a plain sign. Signing a new player with a higher rating than an existing starter of the same position bumps that existing starter to the bench — even though the user didn't ask for that swap.
+
+**Fix spec:** for the human manager's signs specifically, a newly-signed player should go into the first empty slot of their position — a starting slot if one is open, otherwise the bench — without ever displacing an already-placed starter, regardless of relative rating/price. (Bots may keep the existing best-lineup optimization for their own squads, since that's the intended behavior of their drafting heuristics.)
+
+### 16. No scroll-to-block when clicking "Calculate Results"
+
+Same category of issue as #11, but for the `live_round → results` transition: clicking "Calculate Results" should scroll to the standings/stats block the same way starting a round should scroll to Live Matches.
+
+### 17. Season-complete flow jumps straight to "Reset Season" without showing the normal stage button first
+
+The header's contextual action button should still show the correct current-stage action (e.g. the final round's own button) before flipping over to "Reset Season" once the season is actually complete, rather than appearing to skip straight to the reset state.
+
+### 18. Points History chart only plots the human manager, with no axis labels
+
+`frontend/components/AnalyticsPanel.tsx`'s points-history chart shows only "You" — the three bots' cumulative-points lines aren't plotted, and neither chart axis is labeled, making the chart hard to read on its own.
+
+### 19. Transfer market table jumps when switching between All and Watchlist tabs
+
+`frontend/components/TransferMarket.tsx` — column widths aren't fixed, so switching tabs (which changes the row content) reflows the `<table>`'s column widths and visibly shifts the whole table. Needs fixed column widths (e.g. `table-fixed` with explicit widths) so tab switches don't reflow.
+
+### 20. Captain badge is clipped to about a quarter of the icon
+
+`frontend/components/TeamBlock.tsx`'s `PlayerCard` renders the captain "C" badge as `absolute -top-2.5 -right-2` on a card with `overflow-hidden` — the badge's negative offset pushes most of it outside the card's clipped bounds, so only a sliver is visible instead of the full circular badge.
