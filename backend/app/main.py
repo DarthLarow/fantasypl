@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from app.db.connection import get_connection
 from app.db.init_db import reset_and_seed
 from app.league import lineup, transfers
+from app.league.constants import FORMATIONS
 from app.league.points import compute_season_points
 from app.league.round_lifecycle import (
     SeasonComplete,
@@ -26,6 +27,10 @@ HUMAN_MANAGER_ID = "default"
 
 class PlayerIdRequest(BaseModel):
     player_id: str
+
+
+class FormationRequest(BaseModel):
+    formation: str
 
 PLAYBACK_SECONDS = 30.0
 SSE_POLL_INTERVAL_SECONDS = 0.1
@@ -227,6 +232,22 @@ def create_app() -> FastAPI:
                 transfers.release_player(conn, HUMAN_MANAGER_ID, body.player_id)
             except transfers.TransferError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
+            lineup.persist_starting_lineup(conn, HUMAN_MANAGER_ID)
+            return _squad_response(conn, HUMAN_MANAGER_ID)
+        finally:
+            conn.close()
+
+    @app.post("/api/squad/formation")
+    def post_squad_formation(body: FormationRequest) -> dict:
+        if body.formation not in FORMATIONS:
+            raise HTTPException(status_code=400, detail=f"Unknown formation: {body.formation}")
+        conn = get_connection()
+        try:
+            conn.execute(
+                "UPDATE squads SET formation = ? WHERE manager_id = ?",
+                (body.formation, HUMAN_MANAGER_ID),
+            )
+            conn.commit()
             lineup.persist_starting_lineup(conn, HUMAN_MANAGER_ID)
             return _squad_response(conn, HUMAN_MANAGER_ID)
         finally:

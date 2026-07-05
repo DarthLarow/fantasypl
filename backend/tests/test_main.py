@@ -361,3 +361,17 @@ def test_release_player_not_owned_returns_400(client: TestClient):
     free_agent = _free_agent(client)
     response = client.post("/api/squad/release", json={"player_id": free_agent["id"]})
     assert response.status_code == 400
+
+
+def test_set_formation_changes_starting_split(client: TestClient):
+    response = client.post("/api/squad/formation", json={"formation": "5-4-1"})
+    assert response.status_code == 200
+    squad = response.json()
+    assert squad["formation"] == "5-4-1"
+    starting_def = sum(1 for p in squad["players"] if p["position"] == "DEF" and p["is_starting"])
+    assert starting_def == 5
+
+
+def test_set_unknown_formation_returns_400(client: TestClient):
+    response = client.post("/api/squad/formation", json={"formation": "6-6-6"})
+    assert response.status_code == 400
