@@ -211,6 +211,13 @@
   --color-negative-strong: var(--negative-strong);
   --color-negative-tint: var(--negative-tint);
 
+  --color-overlay-white-06: var(--overlay-white-06);
+  --color-overlay-white-08: var(--overlay-white-08);
+  --color-overlay-white-16: var(--overlay-white-16);
+  --color-overlay-white-55: var(--overlay-white-55);
+  --color-overlay-white-72: var(--overlay-white-72);
+  --color-overlay-white-86: var(--overlay-white-86);
+
   --color-pitch-turf-a: var(--pitch-turf-a);
   --color-pitch-turf-b: var(--pitch-turf-b);
 
@@ -242,6 +249,33 @@
   --radius-lg: var(--radius-lg);
   --radius-xl: var(--radius-xl);
   --radius-pill: var(--radius-pill);
+
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-accent: var(--shadow-accent);
+}
+
+/* Live-emphasis pulse used on the "current" connection-status dot. Reused
+   by any component showing a live/connected indicator. */
+@keyframes pulse-dot {
+  0% {
+    box-shadow: 0 0 0 0 rgba(6, 193, 103, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(6, 193, 103, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(6, 193, 103, 0);
+  }
+}
+.pulse-dot {
+  animation: pulse-dot 1.6s var(--ease-standard) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse-dot {
+    animation: none;
+  }
 }
 
 body {
