@@ -23,7 +23,7 @@ describe("TeamBlock", () => {
       <TeamBlock
         managers={managers} selectedManagerId="default" onSelectManager={jest.fn()}
         squad={squad} isOwnSquad={true}
-        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()} onRelease={jest.fn()}
       />
     );
     expect(screen.getByRole("combobox", { name: /formation/i })).toBeInTheDocument();
@@ -34,7 +34,7 @@ describe("TeamBlock", () => {
       <TeamBlock
         managers={managers} selectedManagerId="bot-1" onSelectManager={jest.fn()}
         squad={{ ...squad, manager_id: "bot-1" }} isOwnSquad={false}
-        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()} onRelease={jest.fn()}
       />
     );
     expect(screen.queryByRole("combobox", { name: /formation/i })).not.toBeInTheDocument();
@@ -46,7 +46,7 @@ describe("TeamBlock", () => {
       <TeamBlock
         managers={managers} selectedManagerId="default" onSelectManager={jest.fn()}
         squad={squad} isOwnSquad={true}
-        onSetFormation={jest.fn()} onSetCaptain={onSetCaptain} onRotate={jest.fn()}
+        onSetFormation={jest.fn()} onSetCaptain={onSetCaptain} onRotate={jest.fn()} onRelease={jest.fn()}
       />
     );
     await userEvent.click(screen.getByText("Starter One"));
@@ -59,10 +59,38 @@ describe("TeamBlock", () => {
       <TeamBlock
         managers={managers} selectedManagerId="default" onSelectManager={onSelectManager}
         squad={squad} isOwnSquad={true}
-        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()} onRelease={jest.fn()}
       />
     );
     await userEvent.click(screen.getByText('Micah "Big Spender" Richards'));
     expect(onSelectManager).toHaveBeenCalledWith("bot-1");
+  });
+
+  it("shows a release control on own-squad cards and calls onRelease without also triggering onSetCaptain", async () => {
+    const onRelease = jest.fn();
+    const onSetCaptain = jest.fn();
+    render(
+      <TeamBlock
+        managers={managers} selectedManagerId="default" onSelectManager={jest.fn()}
+        squad={squad} isOwnSquad={true}
+        onSetFormation={jest.fn()} onSetCaptain={onSetCaptain} onRotate={jest.fn()}
+        onRelease={onRelease}
+      />
+    );
+    await userEvent.click(screen.getByRole("button", { name: /release starter one/i }));
+    expect(onRelease).toHaveBeenCalledWith("p1");
+    expect(onSetCaptain).not.toHaveBeenCalled();
+  });
+
+  it("hides the release control for a read-only bot squad", () => {
+    render(
+      <TeamBlock
+        managers={managers} selectedManagerId="bot-1" onSelectManager={jest.fn()}
+        squad={{ ...squad, manager_id: "bot-1" }} isOwnSquad={false}
+        onSetFormation={jest.fn()} onSetCaptain={jest.fn()} onRotate={jest.fn()}
+        onRelease={jest.fn()}
+      />
+    );
+    expect(screen.queryByRole("button", { name: /release/i })).not.toBeInTheDocument();
   });
 });

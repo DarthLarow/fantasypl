@@ -13,6 +13,7 @@ interface TeamBlockProps {
   onSetFormation: (formation: string) => Promise<void>;
   onSetCaptain: (playerId: string) => Promise<void>;
   onRotate: (playerIn: string, playerOut: string) => Promise<void>;
+  onRelease: (playerId: string) => Promise<void>;
 }
 
 const POSITION_ORDER: Position[] = ["GK", "DEF", "MID", "FWD"];
@@ -36,6 +37,7 @@ function PlayerCard({
   onDrop,
   isDragOver,
   isDragInvalid,
+  onRelease,
 }: {
   player: SquadPlayer;
   isCaptain: boolean;
@@ -48,6 +50,7 @@ function PlayerCard({
   onDrop?: (e: React.DragEvent) => void;
   isDragOver?: boolean;
   isDragInvalid?: boolean;
+  onRelease?: () => void;
 }) {
   const clickable = isOwnSquad && player.is_starting && onClick;
 
@@ -77,6 +80,19 @@ function PlayerCard({
           C
         </span>
       )}
+      {isOwnSquad && onRelease && (
+        <button
+          type="button"
+          aria-label={`Release ${player.name}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRelease();
+          }}
+          className="absolute top-1 right-1 z-10 w-5 h-5 rounded-full bg-overlay-white-16 text-text-on-brand hover:bg-negative hover:text-text-inverse inline-flex items-center justify-center text-xs leading-none transition-colors"
+        >
+          ✕
+        </button>
+      )}
       <div className={`px-3 py-2 flex flex-col gap-0.5 text-text-on-brand ${POSITION_BG[player.position]}`}>
         <span className="font-display font-bold text-xs uppercase tracking-tight truncate" title={player.name}>
           {player.name}
@@ -104,6 +120,7 @@ export function TeamBlock({
   onSetFormation,
   onSetCaptain,
   onRotate,
+  onRelease,
 }: TeamBlockProps) {
   const [dragOverPlayerId, setDragOverPlayerId] = useState<string | null>(null);
   const [dragInvalid, setDragInvalid] = useState(false);
@@ -127,6 +144,15 @@ export function TeamBlock({
       await onSetFormation(formation);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not change formation.");
+    }
+  };
+
+  const handleRelease = async (playerId: string) => {
+    setError(null);
+    try {
+      await onRelease(playerId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not release player.");
     }
   };
 
@@ -242,6 +268,7 @@ export function TeamBlock({
                   onDrop={(e) => handleDrop(e, player)}
                   isDragOver={dragOverPlayerId === player.id}
                   isDragInvalid={dragOverPlayerId === player.id && dragInvalid}
+                  onRelease={() => handleRelease(player.id)}
                 />
               ))}
             </div>
@@ -268,6 +295,7 @@ export function TeamBlock({
               isOwnSquad={isOwnSquad}
               draggable={isOwnSquad}
               onDragStart={(e) => handleDragStart(e, player.id)}
+              onRelease={() => handleRelease(player.id)}
             />
           ))}
         </div>

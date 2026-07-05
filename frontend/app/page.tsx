@@ -16,6 +16,7 @@ import {
   getSquad,
   getSquadHistory,
   getStandings,
+  releasePlayer,
   resetSeason,
   rotate,
   sendChatMessage,
@@ -97,6 +98,13 @@ export default function Home() {
 
   const handleSign = async (playerId: string) => {
     const s = await signPlayer(playerId);
+    setSquad(s);
+    const playersRes = await getPlayers();
+    setPlayers(playersRes.players);
+  };
+
+  const handleRelease = async (playerId: string) => {
+    const s = await releasePlayer(playerId);
     setSquad(s);
     const playersRes = await getPlayers();
     setPlayers(playersRes.players);
@@ -184,6 +192,7 @@ export default function Home() {
             onSetFormation={handleSetFormation}
             onSetCaptain={handleSetCaptain}
             onRotate={handleRotate}
+            onRelease={handleRelease}
           />
 
           <LiveMatches fixtures={fixtures} events={events} players={players} />
