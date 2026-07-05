@@ -403,3 +403,63 @@ def test_set_captain_to_a_player_not_in_my_squad_returns_400(client: TestClient)
     free_agent = _free_agent(client)
     response = client.post("/api/squad/captain", json={"player_id": free_agent["id"]})
     assert response.status_code == 400
+
+
+def test_rotate_swaps_starting_status_within_same_position(client: TestClient):
+    squad = client.get("/api/squad", params={"manager_id": "default"}).json()
+    position = next(p["position"] for p in squad["players"] if p["is_starting"])
+    starter = next(
+        p for p in squad["players"] if p["is_starting"] and p["position"] == position
+    )
+    benched = next(
+        p for p in squad["players"] if not p["is_starting"] and p["position"] == position
+    )
+
+    response = client.post(
+        "/api/squad/rotate", json={"player_in": benched["id"], "player_out": starter["id"]}
+    )
+    assert response.status_code == 200
+
+    updated = {p["id"]: p["is_starting"] for p in response.json()["players"]}
+    assert updated[benched["id"]] is True
+    assert updated[starter["id"]] is False
+
+
+def test_rotate_different_positions_returns_400(client: TestClient):
+    squad = client.get("/api/squad", params={"manager_id": "default"}).json()
+    starter = next(p for p in squad["players"] if p["is_starting"])
+    benched_other_position = next(
+        p for p in squad["players"] if not p["is_starting"] and p["position"] != starter["position"]
+    )
+
+    response = client.post(
+        "/api/squad/rotate",
+        json={"player_in": benched_other_position["id"], "player_out": starter["id"]},
+    )
+    assert response.status_code == 400
+
+
+def test_rotate_player_in_already_starting_returns_400(client: TestClient):
+    # Default formation is 4-4-2: DEF/MID/FWD each have 2+ starters, so this
+    # always finds a same-position pair (unlike naively taking the first two
+    # starters, which could both land on the single GK slot).
+    squad = client.get("/api/squad", params={"manager_id": "default"}).json()
+    starters_by_position: dict[str, list[dict]] = {}
+    for p in squad["players"]:
+        if p["is_starting"]:
+            starters_by_position.setdefault(p["position"], []).append(p)
+    a, b = next(group for group in starters_by_position.values() if len(group) >= 2)[:2]
+
+    response = client.post("/api/squad/rotate", json={"player_in": a["id"], "player_out": b["id"]})
+    assert response.status_code == 400
+
+
+def test_rotate_player_not_in_my_squad_returns_400(client: TestClient):
+    squad = client.get("/api/squad", params={"manager_id": "default"}).json()
+    starter = next(p for p in squad["players"] if p["is_starting"])
+    outside_player = _free_agent(client, position=starter["position"])
+
+    response = client.post(
+        "/api/squad/rotate", json={"player_in": outside_player["id"], "player_out": starter["id"]}
+    )
+    assert response.status_code == 400

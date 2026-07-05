@@ -36,6 +36,11 @@ class FormationRequest(BaseModel):
 class CaptainRequest(BaseModel):
     player_id: str
 
+
+class RotateRequest(BaseModel):
+    player_in: str
+    player_out: str
+
 PLAYBACK_SECONDS = 30.0
 SSE_POLL_INTERVAL_SECONDS = 0.1
 
@@ -276,6 +281,49 @@ def create_app() -> FastAPI:
                 "UPDATE squads SET captain_player_id = ? WHERE manager_id = ?",
                 (body.player_id, HUMAN_MANAGER_ID),
             )
+            conn.commit()
+            return _squad_response(conn, HUMAN_MANAGER_ID)
+        finally:
+            conn.close()
+
+    @app.post("/api/squad/rotate")
+    def post_squad_rotate(body: RotateRequest) -> dict:
+        conn = get_connection()
+        try:
+            squad_id = conn.execute(
+                "SELECT id FROM squads WHERE manager_id = ?", (HUMAN_MANAGER_ID,)
+            ).fetchone()["id"]
+
+            row_in = conn.execute(
+                "SELECT id, is_starting FROM squad_players WHERE squad_id = ? AND player_id = ?",
+                (squad_id, body.player_in),
+            ).fetchone()
+            row_out = conn.execute(
+                "SELECT id, is_starting FROM squad_players WHERE squad_id = ? AND player_id = ?",
+                (squad_id, body.player_out),
+            ).fetchone()
+            if row_in is None or row_out is None:
+                raise HTTPException(
+                    status_code=400, detail="Both players must be in this squad"
+                )
+            if row_in["is_starting"] == 1:
+                raise HTTPException(status_code=400, detail="player_in is already starting")
+            if row_out["is_starting"] == 0:
+                raise HTTPException(status_code=400, detail="player_out is not starting")
+
+            position_in = conn.execute(
+                "SELECT position FROM players WHERE id = ?", (body.player_in,)
+            ).fetchone()["position"]
+            position_out = conn.execute(
+                "SELECT position FROM players WHERE id = ?", (body.player_out,)
+            ).fetchone()["position"]
+            if position_in != position_out:
+                raise HTTPException(
+                    status_code=400, detail="player_in and player_out must be the same position"
+                )
+
+            conn.execute("UPDATE squad_players SET is_starting = 1 WHERE id = ?", (row_in["id"],))
+            conn.execute("UPDATE squad_players SET is_starting = 0 WHERE id = ?", (row_out["id"],))
             conn.commit()
             return _squad_response(conn, HUMAN_MANAGER_ID)
         finally:
