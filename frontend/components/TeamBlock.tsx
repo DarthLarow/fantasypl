@@ -88,7 +88,7 @@ function PlayerCard({
             e.stopPropagation();
             onRelease();
           }}
-          className="absolute top-1 right-1 z-10 w-5 h-5 rounded-full bg-overlay-white-16 text-text-on-brand hover:bg-negative hover:text-text-inverse inline-flex items-center justify-center text-xs leading-none transition-colors"
+          className="absolute top-1 left-1 z-10 w-5 h-5 rounded-full bg-overlay-white-16 text-text-on-brand hover:bg-negative hover:text-text-inverse inline-flex items-center justify-center text-xs leading-none transition-colors"
         >
           ✕
         </button>

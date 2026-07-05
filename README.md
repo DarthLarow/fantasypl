@@ -1,17 +1,17 @@
-# FinAlly — AI Trading Workstation
+# FantasyPL — AI Fantasy Football Manager
 
-A visually stunning AI-powered trading workstation that streams live market data, simulates portfolio trading, and integrates an LLM chat assistant that can analyze positions and execute trades via natural language.
+An AI-powered fantasy football manager: draft a real Premier League squad, compete against three AI rival managers across a simulated season, watch matches play out live, and chat with an assistant that can manage your squad for you.
 
 Built entirely by coding agents as a capstone project for an agentic AI coding course.
 
 ## Features
 
-- **Live price streaming** via SSE with green/red flash animations
-- **Simulated portfolio** — $10k virtual cash, market orders, instant fills
-- **Portfolio visualizations** — heatmap (treemap), P&L chart, positions table
-- **AI chat assistant** — analyzes holdings, suggests and auto-executes trades
-- **Watchlist management** — track tickers manually or via AI
-- **Dark terminal aesthetic** — Bloomberg-inspired, data-dense layout
+- **Draft and manage a squad** — 15 players, 7 formations, drag-and-drop bench rotation, captain selection
+- **Transfer market** — sign/release players, personal watchlist
+- **Live rounds** — a full round-robin season (one leg), matches play out over a 30-second live window with real-time scoring
+- **Three AI rival managers** — each with a distinct drafting/transfer strategy
+- **AI chat assistant** — analyzes your squad and auto-executes transfers, rotations, captaincy, and formation changes
+- **Analytics** — squad heatmap, league standings, points history
 
 ## Architecture
 
@@ -19,38 +19,39 @@ Single Docker container serving everything on port 8000:
 
 - **Frontend**: Next.js (static export) with TypeScript and Tailwind CSS
 - **Backend**: FastAPI (Python/uv) with SSE streaming
-- **Database**: SQLite with lazy initialization
-- **AI**: LiteLLM → OpenRouter (Cerebras inference) with structured outputs
-- **Market data**: Built-in GBM simulator (default) or Massive API (optional)
+- **Database**: SQLite, reset to a fresh season on every launch
+- **AI**: LiteLLM → internal corporate LLM gateway, with structured outputs
 
 ## Quick Start
 
 ```bash
-# Clone and configure
 cp .env.example .env
-# Add your OPENROUTER_API_KEY to .env
+# Fill in your LLM_BASE_URL / LLM_API_KEY / LLM_MODEL (or set LLM_MOCK=true)
 
-# Run with Docker
-docker build -t finally .
-docker run -v finally-data:/app/db -p 8000:8000 --env-file .env finally
+docker build -t fantasypl .
+docker run -v fantasypl-data:/app/db -p 8000:8000 --env-file .env fantasypl
 
 # Open http://localhost:8000
 ```
+
+Or use the provided scripts: `./scripts/start_mac.sh` / `.\scripts\start_windows.ps1`.
 
 ## Environment Variables
 
 | Variable | Required | Description |
 |---|---|---|
-| `OPENROUTER_API_KEY` | Yes | OpenRouter API key for AI chat |
-| `MASSIVE_API_KEY` | No | Massive (Polygon.io) key for real market data; omit to use simulator |
+| `LLM_BASE_URL` | Yes (unless `LLM_MOCK=true`) | Internal corporate LLM gateway URL |
+| `LLM_API_KEY` | Yes (unless `LLM_MOCK=true`) | Corporate gateway API key |
+| `LLM_MODEL` | Yes (unless `LLM_MOCK=true`) | Model identifier, e.g. `minimax/minimax-combo-m2.7` |
 | `LLM_MOCK` | No | Set `true` for deterministic mock LLM responses (testing) |
 
 ## Project Structure
 
 ```
-finally/
+fantasypl/
 ├── frontend/    # Next.js static export
 ├── backend/     # FastAPI uv project
+├── design/      # Design System mockups (visual reference for the frontend)
 ├── planning/    # Project documentation and agent contracts
 ├── test/        # Playwright E2E tests
 ├── db/          # SQLite volume mount (runtime)
