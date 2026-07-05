@@ -6,9 +6,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 
 from app.db.connection import get_connection
 from app.db.init_db import reset_and_seed
+from app.league import lineup, transfers
 from app.league.points import compute_season_points
 from app.league.round_lifecycle import (
     SeasonComplete,
@@ -18,6 +20,12 @@ from app.league.round_lifecycle import (
     total_rounds,
 )
 from app.live.event_bus import event_bus
+
+HUMAN_MANAGER_ID = "default"
+
+
+class PlayerIdRequest(BaseModel):
+    player_id: str
 
 PLAYBACK_SECONDS = 30.0
 SSE_POLL_INTERVAL_SECONDS = 0.1
@@ -44,39 +52,7 @@ def create_app() -> FastAPI:
     def get_squad(manager_id: str = "default") -> dict:
         conn = get_connection()
         try:
-            squad_row = conn.execute(
-                "SELECT * FROM squads WHERE manager_id = ?", (manager_id,)
-            ).fetchone()
-            if squad_row is None:
-                raise HTTPException(status_code=404, detail="Manager not found")
-
-            roster_rows = conn.execute(
-                """
-                SELECT p.id, p.name, p.position, p.club, p.price, p.skill_rating, sp.is_starting
-                FROM squad_players sp
-                JOIN players p ON p.id = sp.player_id
-                WHERE sp.squad_id = ?
-                """,
-                (squad_row["id"],),
-            ).fetchall()
-
-            return {
-                "manager_id": manager_id,
-                "formation": squad_row["formation"],
-                "budget_remaining": _manager_budget(conn, manager_id),
-                "players": [
-                    {
-                        "id": row["id"],
-                        "name": row["name"],
-                        "position": row["position"],
-                        "club": row["club"],
-                        "price": row["price"],
-                        "skill_rating": row["skill_rating"],
-                        "is_starting": bool(row["is_starting"]),
-                    }
-                    for row in roster_rows
-                ],
-            }
+            return _squad_response(conn, manager_id)
         finally:
             conn.close()
 
@@ -230,6 +206,32 @@ def create_app() -> FastAPI:
         finally:
             conn.close()
 
+    @app.post("/api/squad/sign")
+    def post_squad_sign(body: PlayerIdRequest) -> dict:
+        conn = get_connection()
+        try:
+            try:
+                transfers.sign_player(conn, HUMAN_MANAGER_ID, body.player_id)
+            except transfers.TransferError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            lineup.persist_starting_lineup(conn, HUMAN_MANAGER_ID)
+            return _squad_response(conn, HUMAN_MANAGER_ID)
+        finally:
+            conn.close()
+
+    @app.post("/api/squad/release")
+    def post_squad_release(body: PlayerIdRequest) -> dict:
+        conn = get_connection()
+        try:
+            try:
+                transfers.release_player(conn, HUMAN_MANAGER_ID, body.player_id)
+            except transfers.TransferError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            lineup.persist_starting_lineup(conn, HUMAN_MANAGER_ID)
+            return _squad_response(conn, HUMAN_MANAGER_ID)
+        finally:
+            conn.close()
+
     @app.get("/api/stream/round")
     async def stream_round() -> StreamingResponse:
         async def event_generator():
@@ -266,6 +268,42 @@ def _manager_budget(conn, manager_id: str) -> float:
         "SELECT budget_remaining FROM managers WHERE id = ?", (manager_id,)
     ).fetchone()
     return row["budget_remaining"] if row else 0.0
+
+
+def _squad_response(conn, manager_id: str) -> dict:
+    squad_row = conn.execute(
+        "SELECT * FROM squads WHERE manager_id = ?", (manager_id,)
+    ).fetchone()
+    if squad_row is None:
+        raise HTTPException(status_code=404, detail="Manager not found")
+
+    roster_rows = conn.execute(
+        """
+        SELECT p.id, p.name, p.position, p.club, p.price, p.skill_rating, sp.is_starting
+        FROM squad_players sp
+        JOIN players p ON p.id = sp.player_id
+        WHERE sp.squad_id = ?
+        """,
+        (squad_row["id"],),
+    ).fetchall()
+
+    return {
+        "manager_id": manager_id,
+        "formation": squad_row["formation"],
+        "budget_remaining": _manager_budget(conn, manager_id),
+        "players": [
+            {
+                "id": row["id"],
+                "name": row["name"],
+                "position": row["position"],
+                "club": row["club"],
+                "price": row["price"],
+                "skill_rating": row["skill_rating"],
+                "is_starting": bool(row["is_starting"]),
+            }
+            for row in roster_rows
+        ],
+    }
 
 
 app = create_app()

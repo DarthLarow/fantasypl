@@ -287,3 +287,77 @@ def test_player_history_orders_by_round_index_ascending(tmp_path, monkeypatch):
         history = response.json()["history"]
         assert [h["round_index"] for h in history] == [1, 2, 3]
         assert [h["points"] for h in history] == [6.0, 2.0, 9.0]
+
+
+def _free_agent(client: TestClient, position: str | None = None) -> dict:
+    players = client.get("/api/players").json()["players"]
+    candidates = [p for p in players if p["is_available"]]
+    if position:
+        candidates = [p for p in candidates if p["position"] == position]
+    return candidates[0]
+
+
+def _owned_player(client: TestClient, position: str | None = None) -> dict:
+    squad = client.get("/api/squad", params={"manager_id": "default"}).json()
+    candidates = squad["players"]
+    if position:
+        candidates = [p for p in candidates if p["position"] == position]
+    return candidates[0]
+
+
+def test_release_then_sign_updates_my_squad(client: TestClient):
+    owned = _owned_player(client)
+
+    release_response = client.post("/api/squad/release", json={"player_id": owned["id"]})
+    assert release_response.status_code == 200
+    assert len(release_response.json()["players"]) == 14
+
+    free_agent = _free_agent(client, position=owned["position"])
+    sign_response = client.post("/api/squad/sign", json={"player_id": free_agent["id"]})
+    assert sign_response.status_code == 200
+
+    squad = sign_response.json()
+    ids = {p["id"] for p in squad["players"]}
+    assert len(squad["players"]) == 15
+    assert free_agent["id"] in ids
+    assert owned["id"] not in ids
+
+
+def test_sign_player_already_in_my_squad_returns_400(client: TestClient):
+    owned = _owned_player(client)
+    response = client.post("/api/squad/sign", json={"player_id": owned["id"]})
+    assert response.status_code == 400
+    assert "detail" in response.json()
+
+
+def test_sign_player_quota_full_returns_400(client: TestClient):
+    # "default" already has its full GK quota (2) from the initial draft.
+    free_gk = _free_agent(client, position="GK")
+    response = client.post("/api/squad/sign", json={"player_id": free_gk["id"]})
+    assert response.status_code == 400
+
+
+def test_sign_player_insufficient_budget_returns_400(tmp_path, monkeypatch):
+    import sqlite3
+
+    from fastapi.testclient import TestClient as _TestClient
+
+    db_file = tmp_path / "budget_test_fantasypl.db"
+    monkeypatch.setenv("FINALLY_DB_PATH", str(db_file))
+    from app.main import create_app
+
+    with _TestClient(create_app()) as test_client:
+        conn = sqlite3.connect(db_file)
+        conn.execute("UPDATE managers SET budget_remaining = 0 WHERE id = 'default'")
+        conn.commit()
+        conn.close()
+
+        free_agent = _free_agent(test_client)
+        response = test_client.post("/api/squad/sign", json={"player_id": free_agent["id"]})
+        assert response.status_code == 400
+
+
+def test_release_player_not_owned_returns_400(client: TestClient):
+    free_agent = _free_agent(client)
+    response = client.post("/api/squad/release", json={"player_id": free_agent["id"]})
+    assert response.status_code == 400
