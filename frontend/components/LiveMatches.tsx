@@ -98,32 +98,37 @@ export function LiveMatches({ fixtures, events, players, roundPhase }: LiveMatch
             </span>
             <span className="font-display font-bold text-sm text-brand">{events.length} events</span>
           </div>
-          {feed.length === 0 ? (
-            <p className="text-xs text-text-muted italic text-center py-8 border border-dashed border-border-strong rounded-md bg-surface">
-              Waiting for kick-off
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-2 max-h-[420px] overflow-y-auto">
-              {feed.map((event, index) => (
-                <li
-                  key={`${event.player_id}-${event.minute}-${index}`}
-                  className="grid grid-cols-[44px_1fr_auto] items-center gap-3 p-3 bg-surface border border-border rounded-md"
-                >
-                  <span className="font-mono font-semibold text-xs text-text-muted bg-bg-subtle rounded-sm text-center py-0.5">
-                    {event.minute}&apos;
-                  </span>
-                  <span className="font-display font-bold text-sm uppercase tracking-tight text-text-primary truncate">
-                    {event.player_name}
-                  </span>
-                  <span
-                    className={`font-mono text-2xs uppercase tracking-wide px-2 py-0.5 rounded-full ${EVENT_BADGE_CLASS[event.event_type]}`}
+          {/* Fixed height from the very first render — not a max-height that
+              grows with the event count — so the block (and everything
+              below it) doesn't shift as events stream in during the round. */}
+          <div className="h-[420px] overflow-y-auto">
+            {feed.length === 0 ? (
+              <p className="h-full flex items-center justify-center text-xs text-text-muted italic text-center border border-dashed border-border-strong rounded-md bg-surface">
+                Waiting for kick-off
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {feed.map((event, index) => (
+                  <li
+                    key={`${event.player_id}-${event.minute}-${index}`}
+                    className="grid grid-cols-[44px_1fr_auto] items-center gap-3 p-3 bg-surface border border-border rounded-md"
                   >
-                    {EVENT_LABEL[event.event_type]}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+                    <span className="font-mono font-semibold text-xs text-text-muted bg-bg-subtle rounded-sm text-center py-0.5">
+                      {event.minute}&apos;
+                    </span>
+                    <span className="font-display font-bold text-sm uppercase tracking-tight text-text-primary truncate">
+                      {event.player_name}
+                    </span>
+                    <span
+                      className={`font-mono text-2xs uppercase tracking-wide px-2 py-0.5 rounded-full ${EVENT_BADGE_CLASS[event.event_type]}`}
+                    >
+                      {EVENT_LABEL[event.event_type]}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </aside>
       </div>
     </section>
