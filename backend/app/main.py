@@ -1,9 +1,25 @@
+import asyncio
+import json
+import random
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
 
 from app.db.connection import get_connection
 from app.db.init_db import reset_and_seed
+from app.league.round_lifecycle import (
+    SeasonComplete,
+    advance_round,
+    get_current_round,
+    is_season_complete,
+    total_rounds,
+)
+from app.live.event_bus import event_bus
+
+PLAYBACK_SECONDS = 30.0
+SSE_POLL_INTERVAL_SECONDS = 0.1
 
 
 @asynccontextmanager
@@ -67,23 +83,113 @@ def create_app() -> FastAPI:
     def get_standings() -> dict:
         conn = get_connection()
         try:
-            rows = conn.execute(
-                "SELECT id, name, is_bot, budget_remaining FROM managers "
-                "ORDER BY budget_remaining DESC"
+            managers = conn.execute(
+                "SELECT id, name, is_bot, budget_remaining FROM managers"
             ).fetchall()
-            return {
-                "standings": [
+            result = []
+            for manager in managers:
+                latest = conn.execute(
+                    "SELECT total_points FROM standings WHERE manager_id = ? "
+                    "ORDER BY recorded_at DESC LIMIT 1",
+                    (manager["id"],),
+                ).fetchone()
+                result.append(
                     {
-                        "manager_id": row["id"],
-                        "name": row["name"],
-                        "is_bot": bool(row["is_bot"]),
-                        "budget_remaining": row["budget_remaining"],
+                        "manager_id": manager["id"],
+                        "name": manager["name"],
+                        "is_bot": bool(manager["is_bot"]),
+                        "budget_remaining": manager["budget_remaining"],
+                        "total_points": latest["total_points"] if latest else 0.0,
                     }
-                    for row in rows
-                ]
+                )
+            result.sort(key=lambda row: row["total_points"], reverse=True)
+            return {"standings": result}
+        finally:
+            conn.close()
+
+    @app.get("/api/round")
+    def get_round() -> dict:
+        conn = get_connection()
+        try:
+            row = get_current_round(conn)
+            return {
+                "round_index": row["round_index"],
+                "phase": row["phase"],
+                "season_complete": is_season_complete(conn),
+                "total_rounds": total_rounds(conn),
             }
         finally:
             conn.close()
+
+    @app.post("/api/round/advance")
+    def post_advance_round() -> dict:
+        conn = get_connection()
+        try:
+            try:
+                result = advance_round(conn)
+            except SeasonComplete as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            if result["events"]:
+                event_bus.publish(result["round_index"], result["events"])
+            return {"round_index": result["round_index"], "phase": result["phase"]}
+        finally:
+            conn.close()
+
+    @app.post("/api/season/reset")
+    def post_reset_season() -> dict:
+        conn = get_connection()
+        try:
+            reset_and_seed(conn, rng=random.Random())
+            row = get_current_round(conn)
+            return {
+                "round_index": row["round_index"],
+                "phase": row["phase"],
+                "season_complete": is_season_complete(conn),
+                "total_rounds": total_rounds(conn),
+            }
+        finally:
+            conn.close()
+
+    @app.get("/api/round/fixtures")
+    def get_round_fixtures() -> dict:
+        conn = get_connection()
+        try:
+            current = get_current_round(conn)
+            rows = conn.execute(
+                "SELECT club_a, club_b FROM fixtures WHERE round_index = ?",
+                (current["round_index"],),
+            ).fetchall()
+            return {"fixtures": [{"club_a": r["club_a"], "club_b": r["club_b"]} for r in rows]}
+        finally:
+            conn.close()
+
+    @app.get("/api/stream/round")
+    async def stream_round() -> StreamingResponse:
+        async def event_generator():
+            last_round_index = None
+            delivered_indices: set[int] = set()
+            while True:
+                round_index, events, published_at = event_bus.get_latest()
+                if round_index != last_round_index:
+                    last_round_index = round_index
+                    delivered_indices = set()
+
+                if published_at is not None:
+                    now = time.monotonic()
+                    due = [
+                        (i, e)
+                        for i, e in enumerate(events)
+                        if i not in delivered_indices
+                        and now >= published_at + (e["minute"] / 90.0) * PLAYBACK_SECONDS
+                    ]
+                    due.sort(key=lambda pair: pair[1]["minute"])
+                    for i, event in due:
+                        yield f"data: {json.dumps(event)}\n\n"
+                        delivered_indices.add(i)
+
+                await asyncio.sleep(SSE_POLL_INTERVAL_SECONDS)
+
+        return StreamingResponse(event_generator(), media_type="text/event-stream")
 
     return app
 
