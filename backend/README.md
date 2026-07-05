@@ -1,55 +1,34 @@
-# FinAlly Backend
+# FantasyPL Backend
 
-FastAPI backend for the FinAlly AI Trading Workstation.
+FastAPI backend for FantasyPL — an AI-powered fantasy football manager. See `planning/PLAN.md` for the full specification.
 
 ## Structure
 
-- `app/` - Application code
-  - `market/` - Market data subsystem
-    - `models.py` - PriceUpdate dataclass
-    - `cache.py` - Thread-safe price cache
-    - `interface.py` - MarketDataSource abstract interface
-    - `simulator.py` - GBM-based market simulator
-    - `massive_client.py` - Massive/Polygon.io API client
-    - `factory.py` - Data source factory
-    - `stream.py` - SSE streaming endpoint
-    - `seed_prices.py` - Default ticker prices and parameters
-
-- `tests/` - Unit and integration tests
-  - `market/` - Market data tests
+- `app/db/` — SQLite schema, connection handling, and seed/reset orchestration
+- `app/league/` — domain logic: player pool, squad rules, formations, drafting, match simulation, standings, bot managers
+- `app/llm/` — LLM chat integration (structured output schema, context builder, client)
+- `app/live/` — in-process live round event bus (SSE)
+- `app/main.py` — FastAPI app and all `/api/*` routes
+- `tests/` — unit and integration tests, mirroring the `app/` structure
 
 ## Running Tests
 
 ```bash
-# Install dependencies
-uv sync --dev
-
-# Run all tests
-uv run pytest
-
-# Run with coverage
-uv run pytest --cov=app --cov-report=html
-
-# Run specific test file
-uv run pytest tests/market/test_simulator.py
-
-# Run with verbose output
-uv run pytest -v
+uv sync --extra dev              # Install dependencies
+uv run pytest                    # Run all tests
+uv run pytest --cov=app --cov-report=html   # With coverage
+uv run pytest tests/league/test_draft.py    # A specific file
+uv run pytest -v                 # Verbose
 ```
 
 ## Environment Variables
 
-- `MASSIVE_API_KEY` - Optional. If set, use real market data from Massive API. If not set, use the built-in simulator.
+See `planning/PLAN.md` section 5 for the full list (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_MOCK`).
 
 ## Development
 
 ```bash
-# Install dependencies
 uv sync --dev
-
-# Run linter
 uv run ruff check .
-
-# Format code
 uv run ruff format .
 ```
