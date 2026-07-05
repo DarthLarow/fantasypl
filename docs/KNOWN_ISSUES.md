@@ -32,9 +32,11 @@ Neither the starting-XI pitch rows nor the bench strip in `TeamBlock.tsx` reserv
 
 Fixed with a `useEffect` that resets height to `auto` then sets it to `scrollHeight` on every input change, capped at `max-h-[120px]` with `overflow-y-auto` beyond that. Verified visually.
 
-### 5. Match simulation can generate assists with no corresponding goal
+### 5. ✅ FIXED — Match simulation could generate assists with no corresponding goal
 
-`backend/app/league/simulation.py` — goals (line ~82) and assists (line ~91) are drawn as two **independent** Poisson processes per player, with no constraint tying assist counts to actual goals scored by the same club in that match. A club (or the whole match) can end up with assist events but zero goal events.
+`backend/app/league/simulation.py` — goals and assists were drawn as two **independent** Poisson processes per player, with no constraint tying assist counts to actual goals scored by the same club in that match. A club (or the whole match) could end up with assist events but zero goal events.
+
+Fixed by deriving assists from actual goals: each goal may (75% of the time) be credited to a teammate other than the scorer, sharing that goal's minute. Verified via both unit tests (50 seeds, assist count never exceeds goal count) and a real simulated round queried from the database.
 
 ### 6. Live match scores and event feed don't reset between round simulations
 
