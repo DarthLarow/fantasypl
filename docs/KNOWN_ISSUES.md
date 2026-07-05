@@ -38,9 +38,11 @@ Fixed with a `useEffect` that resets height to `auto` then sets it to `scrollHei
 
 Fixed by deriving assists from actual goals: each goal may (75% of the time) be credited to a teammate other than the scorer, sharing that goal's minute. Verified via both unit tests (50 seeds, assist count never exceeds goal count) and a real simulated round queried from the database.
 
-### 6. Live match scores and event feed don't reset between round simulations
+### 6. ✅ FIXED — Live match scores and event feed didn't reset between round simulations
 
-`frontend/hooks/useRoundStream.ts` accumulates `events` in one array for the lifetime of the page (`setEvents((prev) => [...prev, parsed])`, never cleared), and `LiveMatches`' running score is derived from that same ever-growing array. Starting a new round's live simulation doesn't clear prior events, so old goals/cards keep counting toward the new round's scoreline and the event feed.
+`frontend/hooks/useRoundStream.ts` accumulated `events` in one array for the lifetime of the page, never cleared, and `LiveMatches`' running score derives from that same array. Starting a new round's live simulation didn't clear prior events, so old goals/cards kept counting toward the new round's scoreline and feed.
+
+Fixed with a `resetEvents()` exposed from the hook, called from `page.tsx` right as `planning → live_round` begins and on season reset. Verified manually: round 1 built up 43 events, then round 2's live round started fresh at 0 events / 0-0 scorelines.
 
 ### 7. Bench container collapses awkwardly when empty
 
