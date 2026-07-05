@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -65,6 +66,17 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(title="FantasyPL", lifespan=lifespan)
+
+    # The production build is a static export served by this same app (single
+    # origin, no CORS needed — see planning/PLAN.md section 11). This only
+    # matters for `next dev` (its own port, see frontend/lib/api.ts), which
+    # talks to this backend cross-origin.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:3000"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
     @app.get("/api/health")
     def health() -> dict:

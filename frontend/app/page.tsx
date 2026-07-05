@@ -1,65 +1,201 @@
-import Image from "next/image";
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { HeaderSeasonControl } from "@/components/HeaderSeasonControl";
+import { TeamBlock } from "@/components/TeamBlock";
+import { LiveMatches } from "@/components/LiveMatches";
+import { AnalyticsPanel } from "@/components/AnalyticsPanel";
+import { TransferMarket } from "@/components/TransferMarket";
+import { ChatPanel } from "@/components/ChatPanel";
+import { useRoundStream } from "@/hooks/useRoundStream";
+import {
+  advanceRound,
+  getFixtures,
+  getPlayers,
+  getRound,
+  getSquad,
+  getSquadHistory,
+  getStandings,
+  resetSeason,
+  rotate,
+  sendChatMessage,
+  setCaptain,
+  setFormation,
+  signPlayer,
+  unwatchPlayer,
+  watchPlayer,
+} from "@/lib/api";
+import type {
+  ChatResponse,
+  Fixture,
+  HistoryEntry,
+  PlayerSummary,
+  RoundState,
+  Squad,
+  StandingsEntry,
+} from "@/lib/types";
+
+const HUMAN_MANAGER_ID = "default";
 
 export default function Home() {
+  const [round, setRound] = useState<RoundState | null>(null);
+  const [fixtures, setFixtures] = useState<Fixture[]>([]);
+  const [selectedManagerId, setSelectedManagerId] = useState(HUMAN_MANAGER_ID);
+  const [squad, setSquad] = useState<Squad | null>(null);
+  const [players, setPlayers] = useState<PlayerSummary[]>([]);
+  const [standings, setStandings] = useState<StandingsEntry[]>([]);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+
+  const { events, connectionStatus } = useRoundStream();
+
+  const loadAll = useCallback(async () => {
+    const [roundRes, fixturesRes, squadRes, playersRes, standingsRes, historyRes] = await Promise.all([
+      getRound(),
+      getFixtures(),
+      getSquad(HUMAN_MANAGER_ID),
+      getPlayers(),
+      getStandings(),
+      getSquadHistory(),
+    ]);
+    setRound(roundRes);
+    setFixtures(fixturesRes.fixtures);
+    setSelectedManagerId(HUMAN_MANAGER_ID);
+    setSquad(squadRes);
+    setPlayers(playersRes.players);
+    setStandings(standingsRes.standings);
+    setHistory(historyRes.history);
+  }, []);
+
+  useEffect(() => {
+    // Fetch-on-mount with no cache/data-fetching library in this stack — the
+    // eventual setState calls inside loadAll() are the standard, unavoidable
+    // shape for this pattern.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadAll();
+  }, [loadAll]);
+
+  const handleSelectManager = async (managerId: string) => {
+    setSelectedManagerId(managerId);
+    const s = await getSquad(managerId);
+    setSquad(s);
+  };
+
+  const handleSetFormation = async (formation: string) => {
+    const s = await setFormation(formation);
+    setSquad(s);
+  };
+
+  const handleSetCaptain = async (playerId: string) => {
+    const s = await setCaptain(playerId);
+    setSquad(s);
+  };
+
+  const handleRotate = async (playerIn: string, playerOut: string) => {
+    const s = await rotate(playerIn, playerOut);
+    setSquad(s);
+  };
+
+  const handleSign = async (playerId: string) => {
+    const s = await signPlayer(playerId);
+    setSquad(s);
+    const playersRes = await getPlayers();
+    setPlayers(playersRes.players);
+  };
+
+  const handleWatch = async (playerId: string) => {
+    await watchPlayer(playerId);
+    const playersRes = await getPlayers();
+    setPlayers(playersRes.players);
+  };
+
+  const handleUnwatch = async (playerId: string) => {
+    await unwatchPlayer(playerId);
+    const playersRes = await getPlayers();
+    setPlayers(playersRes.players);
+  };
+
+  const handleAdvance = async () => {
+    await advanceRound();
+    const [roundRes, standingsRes, fixturesRes, squadRes] = await Promise.all([
+      getRound(),
+      getStandings(),
+      getFixtures(),
+      getSquad(selectedManagerId),
+    ]);
+    setRound(roundRes);
+    setStandings(standingsRes.standings);
+    setFixtures(fixturesRes.fixtures);
+    setSquad(squadRes);
+    if (roundRes.phase === "results") {
+      const [historyRes, playersRes] = await Promise.all([getSquadHistory(), getPlayers()]);
+      setHistory(historyRes.history);
+      setPlayers(playersRes.players);
+    }
+  };
+
+  const handleReset = async () => {
+    await resetSeason();
+    await loadAll();
+  };
+
+  const handleChatSend = async (message: string): Promise<ChatResponse> => {
+    const response = await sendChatMessage(message);
+    const [freshSquad, playersRes, standingsRes] = await Promise.all([
+      getSquad(HUMAN_MANAGER_ID),
+      getPlayers(),
+      getStandings(),
+    ]);
+    if (selectedManagerId === HUMAN_MANAGER_ID) setSquad(freshSquad);
+    setPlayers(playersRes.players);
+    setStandings(standingsRes.standings);
+    return response;
+  };
+
+  if (!round || !squad) {
+    return (
+      <div className="min-h-screen bg-bg-base flex items-center justify-center">
+        <p className="text-text-muted text-sm">Loading FantasyPL…</p>
+      </div>
+    );
+  }
+
+  const humanBudget = standings.find((s) => s.manager_id === HUMAN_MANAGER_ID)?.budget_remaining ?? 0;
+  const playerPoints = Object.fromEntries(players.map((p) => [p.id, p.season_points]));
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="min-h-screen bg-bg-base p-6 flex flex-col gap-6">
+      <HeaderSeasonControl
+        round={round}
+        standings={standings}
+        budgetRemaining={humanBudget}
+        connectionStatus={connectionStatus}
+        onAdvance={handleAdvance}
+        onReset={handleReset}
+      />
+
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
+        <div className="flex flex-col gap-6 min-w-0">
+          <TeamBlock
+            managers={standings}
+            selectedManagerId={selectedManagerId}
+            onSelectManager={handleSelectManager}
+            squad={squad}
+            isOwnSquad={selectedManagerId === HUMAN_MANAGER_ID}
+            onSetFormation={handleSetFormation}
+            onSetCaptain={handleSetCaptain}
+            onRotate={handleRotate}
+          />
+
+          <LiveMatches fixtures={fixtures} events={events} players={players} />
+          <AnalyticsPanel squad={squad} standings={standings} history={history} playerPoints={playerPoints} />
+
+          <TransferMarket players={players} onSign={handleSign} onWatch={handleWatch} onUnwatch={handleUnwatch} />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="xl:sticky xl:top-6">
+          <ChatPanel onSend={handleChatSend} />
         </div>
-      </main>
+      </div>
     </div>
   );
 }

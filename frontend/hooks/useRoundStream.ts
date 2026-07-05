@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { API_BASE } from "@/lib/api";
 import type { RoundEvent } from "@/lib/types";
 
 type ConnectionStatus = "connected" | "reconnecting" | "disconnected";
@@ -10,7 +11,7 @@ export function useRoundStream() {
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("disconnected");
 
   useEffect(() => {
-    const source = new EventSource("/api/stream/round");
+    const source = new EventSource(`${API_BASE}/stream/round`);
 
     source.onopen = () => setConnectionStatus("connected");
     source.onerror = () => setConnectionStatus("reconnecting");
