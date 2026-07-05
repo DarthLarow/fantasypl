@@ -137,3 +137,48 @@ def test_simulate_round_same_seed_same_event_shape(tmp_path):
 
     conn_a.close()
     conn_b.close()
+
+
+def test_assist_count_per_club_never_exceeds_goal_count(db_conn):
+    """An assist can only exist because a goal was scored — a club can never
+    log more assists than goals in the same match. Run many seeds since both
+    are probabilistic."""
+    _seed_minimal_players(db_conn)
+    for seed in range(50):
+        events = simulate_round(db_conn, "r1", random.Random(seed))
+        goals_by_club: dict[str, int] = {}
+        assists_by_club: dict[str, int] = {}
+        for event in events:
+            club = event["player_id"].rsplit("-", 1)[0]
+            if event["event_type"] == "goal":
+                goals_by_club[club] = goals_by_club.get(club, 0) + 1
+            elif event["event_type"] == "assist":
+                assists_by_club[club] = assists_by_club.get(club, 0) + 1
+
+        for club, assist_count in assists_by_club.items():
+            assert assist_count <= goals_by_club.get(club, 0), (
+                f"seed={seed} club={club} had {assist_count} assists but only "
+                f"{goals_by_club.get(club, 0)} goals"
+            )
+
+
+def test_assist_shares_a_real_goal_s_minute_and_is_never_self_credited(db_conn):
+    _seed_minimal_players(db_conn)
+    for seed in range(50):
+        events = simulate_round(db_conn, "r1", random.Random(seed))
+        goals = [e for e in events if e["event_type"] == "goal"]
+
+        for assist in (e for e in events if e["event_type"] == "assist"):
+            club = assist["player_id"].rsplit("-", 1)[0]
+            club_goals = [g for g in goals if g["player_id"].rsplit("-", 1)[0] == club]
+            same_minute_goals = [g for g in club_goals if g["minute"] == assist["minute"]]
+            # The assist must be tied to an actual goal by the same club, at
+            # that goal's minute — not an independent event floating free.
+            assert same_minute_goals
+            # A player never assists their own goal — only checkable when
+            # exactly one goal shares this minute (an unambiguous pairing);
+            # with two unrelated goals coincidentally landing on the same
+            # minute in the same club, the event data alone can't say which
+            # one this assist belongs to.
+            if len(same_minute_goals) == 1:
+                assert same_minute_goals[0]["player_id"] != assist["player_id"]

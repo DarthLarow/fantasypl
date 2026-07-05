@@ -17,6 +17,11 @@ EVENT_POINTS = {
 GOAL_LAMBDA_BASE = {"GK": 0.01, "DEF": 0.12, "MID": 0.35, "FWD": 0.85}
 ASSIST_LAMBDA_BASE = {"GK": 0.005, "DEF": 0.08, "MID": 0.30, "FWD": 0.20}
 SAVE_LAMBDA_GK = 3.0
+# Fraction of goals that come with an assist at all (real football has
+# unassisted goals too — penalties, solo runs, own goals) — assists are
+# derived from actual goals below, never rolled independently, so a club
+# can never log more assists than goals.
+ASSIST_PROBABILITY = 0.75
 YELLOW_CARD_PROB = 0.08
 RED_CARD_PROB = 0.01
 SKILL_NORMALIZER = 80.0
@@ -74,6 +79,7 @@ def simulate_round(conn: sqlite3.Connection, round_id: str, rng: random.Random) 
             club_a: [p for p in players if p.club == club_a],
             club_b: [p for p in players if p.club == club_b],
         }
+        club_goal_events: dict[str, list[dict]] = {club_a: [], club_b: []}
 
         for club in (club_a, club_b):
             for player in club_players[club]:
@@ -81,20 +87,12 @@ def simulate_round(conn: sqlite3.Connection, round_id: str, rng: random.Random) 
 
                 goals = _poisson(rng, GOAL_LAMBDA_BASE[player.position] * scale)
                 for _ in range(goals):
-                    events.append(
-                        _make_event(
-                            player, "goal", EVENT_POINTS["goal"][player.position], rng.randint(1, 90)
-                        )
+                    goal_event = _make_event(
+                        player, "goal", EVENT_POINTS["goal"][player.position], rng.randint(1, 90)
                     )
+                    events.append(goal_event)
+                    club_goal_events[club].append(goal_event)
                 goals_by_club[club] += goals
-
-                assists = _poisson(rng, ASSIST_LAMBDA_BASE[player.position] * scale)
-                for _ in range(assists):
-                    events.append(
-                        _make_event(
-                            player, "assist", EVENT_POINTS["assist"][player.position], rng.randint(1, 90)
-                        )
-                    )
 
                 if player.position == "GK":
                     saves = _poisson(rng, SAVE_LAMBDA_GK * scale)
@@ -120,6 +118,31 @@ def simulate_round(conn: sqlite3.Connection, round_id: str, rng: random.Random) 
                             rng.randint(1, 90),
                         )
                     )
+
+        # Assists are derived from actual goals, never rolled independently —
+        # each goal may be credited with an assist from a teammate (never the
+        # scorer), sharing that goal's minute, weighted by the same position
+        # tendencies the old independent roll used.
+        for club in (club_a, club_b):
+            for goal_event in club_goal_events[club]:
+                if rng.random() >= ASSIST_PROBABILITY:
+                    continue
+                candidates = [p for p in club_players[club] if p.id != goal_event["player_id"]]
+                weights = [
+                    ASSIST_LAMBDA_BASE[p.position] * (p.skill_rating / SKILL_NORMALIZER)
+                    for p in candidates
+                ]
+                if not candidates or sum(weights) <= 0:
+                    continue
+                assister = rng.choices(candidates, weights=weights, k=1)[0]
+                events.append(
+                    _make_event(
+                        assister,
+                        "assist",
+                        EVENT_POINTS["assist"][assister.position],
+                        goal_event["minute"],
+                    )
+                )
 
         for club, opponent in ((club_a, club_b), (club_b, club_a)):
             if goals_by_club[opponent] == 0:
